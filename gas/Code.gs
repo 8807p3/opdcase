@@ -11,12 +11,32 @@
  */
 
 const SHEET_NAME = "門診登記";
+const LOG_SHEET_NAME = "AI用量紀錄";
 const CONFIG_SHEET_NAME = "Config";
 const DEFAULT_DOCTOR_PIN = "58100";
 const DEFAULT_DOCTOR_TAGS =
   "初診,調藥,行為/情緒長談,證明/鑑定,危機處置,家庭會談";
 const GEMINI_MODEL = "gemini-4-hydrogen";
 const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
+const USD_TO_TWD = 32.5;
+const MODEL_PRICING = {
+  "gemini-4-hydrogen": { input: 1.5, output: 7.5 },
+  "gemini-2.5-flash": { input: 0.3, output: 2.5 },
+  "gemini-3.8-flash": { input: 0.5, output: 3.0 },
+  "gemini-3.5-flash-lite": { input: 0.1, output: 0.4 },
+};
+const LOG_HEADERS = [
+  "日期",
+  "時間",
+  "動作",
+  "模型",
+  "Input Tokens",
+  "Output Tokens",
+  "Thinking Tokens",
+  "Total Tokens",
+  "預估費用(USD)",
+  "預估費用(TWD)",
+];
 
 const HEADERS = [
   "日期",
@@ -173,6 +193,61 @@ function getSpreadsheet_() {
     }
   }
   return ss;
+}
+
+function getOrCreateLogSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(LOG_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(LOG_SHEET_NAME);
+    sheet.appendRow(LOG_HEADERS);
+    sheet.setFrozenRows(1);
+    sheet
+      .getRange(1, 1, 1, LOG_HEADERS.length)
+      .setBackground("#16535a")
+      .setFontColor("#ffffff")
+      .setFontWeight("bold");
+  }
+  return sheet;
+}
+
+function logTokenUsage_(actionLabel, modelName, usageMetadata) {
+  try {
+    const u = usageMetadata || {};
+    const promptTokens = Number(u.promptTokenCount || 0);
+    const candidatesTokens = Number(u.candidatesTokenCount || 0);
+    const thoughtsTokens = Number(u.thoughtsTokenCount || 0);
+    const totalTokens = Number(
+      u.totalTokenCount || promptTokens + candidatesTokens + thoughtsTokens
+    );
+
+    const price = MODEL_PRICING[modelName] || { input: 1.5, output: 7.5 };
+    const costUsd =
+      (promptTokens * price.input +
+        (candidatesTokens + thoughtsTokens) * price.output) /
+      1000000;
+    const costTwd = costUsd * USD_TO_TWD;
+
+    const now = new Date();
+    const dateStr = Utilities.formatDate(now, "Asia/Taipei", "yyyy-MM-dd");
+    const timeStr = Utilities.formatDate(now, "Asia/Taipei", "HH:mm:ss");
+
+    const logSheet = getOrCreateLogSheet_();
+    logSheet.appendRow([
+      dateStr,
+      timeStr,
+      actionLabel || "unknown",
+      modelName,
+      promptTokens,
+      candidatesTokens,
+      thoughtsTokens,
+      totalTokens,
+      Number(costUsd.toFixed(6)),
+      Number(costTwd.toFixed(4)),
+    ]);
+  } catch (err) {
+    Logger.log("logTokenUsage_ error: " + err);
+  }
 }
 
 function getOrCreateConfigSheet_(ss) {
@@ -503,10 +578,79 @@ function doGet(e) {
   const authErr = requireDoctorAuth_(e && e.parameter ? e.parameter.pin : "");
   if (authErr) return authErr;
 
+  if (e && e.parameter && e.parameter.action === "usage") {
+    const logSheet = getOrCreateLogSheet_();
+    const rows = logSheet.getDataRange().getValues();
+    const todayStr = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd");
+    const logs = [];
+    let totalCalls = 0;
+    let totalTokens = 0;
+    let totalThinkingTokens = 0;
+    let totalUsd = 0;
+    let todayCalls = 0;
+    let todayUsd = 0;
+
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      const dStr =
+        r[0] instanceof Date
+          ? Utilities.formatDate(r[0], "Asia/Taipei", "yyyy-MM-dd")
+          : String(r[0] || "");
+      const tStr =
+        r[1] instanceof Date
+          ? Utilities.formatDate(r[1], "Asia/Taipei", "HH:mm:ss")
+          : String(r[1] || "");
+      const inputT = Number(r[4] || 0);
+      const outputT = Number(r[5] || 0);
+      const thinkT = Number(r[6] || 0);
+      const totT = Number(r[7] || 0);
+      const usd = Number(r[8] || 0);
+      const twd = Number(r[9] || 0);
+
+      totalCalls++;
+      totalTokens += totT;
+      totalThinkingTokens += thinkT;
+      totalUsd += usd;
+      if (dStr === todayStr) {
+        todayCalls++;
+        todayUsd += usd;
+      }
+
+      logs.push({
+        date: dStr,
+        time: tStr,
+        action: String(r[2] || ""),
+        model: String(r[3] || ""),
+        inputTokens: inputT,
+        outputTokens: outputT,
+        thinkingTokens: thinkT,
+        totalTokens: totT,
+        costUsd: usd,
+        costTwd: twd,
+      });
+    }
+
+    logs.reverse();
+    return jsonResponse_({
+      ok: true,
+      summary: {
+        totalCalls: totalCalls,
+        totalTokens: totalTokens,
+        totalThinkingTokens: totalThinkingTokens,
+        totalUsd: Number(totalUsd.toFixed(4)),
+        totalTwd: Number((totalUsd * USD_TO_TWD).toFixed(2)),
+        todayCalls: todayCalls,
+        todayUsd: Number(todayUsd.toFixed(4)),
+        todayTwd: Number((todayUsd * USD_TO_TWD).toFixed(2)),
+      },
+      logs: logs.slice(0, 200),
+    });
+  }
+
   return getRecordsResponse_(e && e.parameter ? e.parameter.date : "");
 }
 
-function callGeminiJson_(prompt, responseSchema, temperature) {
+function callGeminiJson_(prompt, responseSchema, temperature, actionLabel) {
   const apiKey = PropertiesService.getScriptProperties().getProperty(
     "GEMINI_API_KEY"
   );
@@ -542,6 +686,9 @@ function callGeminiJson_(prompt, responseSchema, temperature) {
         continue;
       }
       const body = JSON.parse(resp.getContentText());
+      if (body && body.usageMetadata) {
+        logTokenUsage_(actionLabel, modelCfg.name, body.usageMetadata);
+      }
       const parts =
         body &&
         body.candidates &&
@@ -627,7 +774,8 @@ function generateBlogGuide_(questionText, candidates, lang) {
         "selectedUrls",
       ],
     },
-    0.2
+    0.2,
+    "門診送出導讀"
   );
 
   if (!parsed) return null;
@@ -705,7 +853,8 @@ function handleFollowUpChat_(message, history, candidates, lang) {
       },
       required: ["reply", "therapyNote", "translatedMessage", "selectedUrls"],
     },
-    0.25
+    0.25,
+    "對話追問"
   );
 
   if (!parsed) {
@@ -767,7 +916,8 @@ function rewriteTherapyNote_(targetType, currentNote, contextText) {
       },
       required: ["therapyNote"],
     },
-    0.2
+    0.2,
+    "切換治療紀錄"
   );
 
   return parsed && parsed.therapyNote

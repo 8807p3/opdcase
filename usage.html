@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Token 用量與費用紀錄｜兒青門診</title>
+  <link rel="stylesheet" href="./assets/style.css?v=12" />
+  <style>
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .stat-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-top: 4px;
+    }
+    .stat-sub {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table.log-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    table.log-table th,
+    table.log-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      white-space: nowrap;
+    }
+    table.log-table th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 700;
+    }
+    .num {
+      text-align: right !important;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div class="container wide">
+    <header class="header">
+      <div class="header-top">
+        <div>
+          <h1>📊 AI Token 用量與費用紀錄</h1>
+          <p>統計每次 Gemini 呼叫的 Input / Output / Thinking Tokens 與預估費用。</p>
+        </div>
+        <a href="./doctor.html" class="btn btn-secondary btn-sm" style="text-decoration:none;">← 回診間看板</a>
+      </div>
+    </header>
+
+    <section id="pin-gate" class="card" style="max-width:400px;margin:30px auto;">
+      <h2 class="card-title">🔒 請輸入診間看板密碼</h2>
+      <div class="field-group">
+        <input type="password" id="pin-input" placeholder="請輸入密碼" />
+      </div>
+      <div id="pin-error" class="alert alert-danger hidden" style="margin-bottom:12px;">
+        密碼不正確，請再試一次。
+      </div>
+      <button type="button" id="pin-btn" class="btn btn-primary">進入查看</button>
+    </section>
+
+    <main id="usage-main" class="hidden">
+      <div id="usage-notice" class="alert alert-warning hidden"></div>
+
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <section class="card">
+        <div class="toolbar" style="margin-bottom:10px;">
+          <h2 class="card-title" style="margin:0;">近期呼叫明細（最新 200 筆）</h2>
+          <button type="button" id="refresh-usage-btn" class="btn btn-secondary btn-sm">↻ 重新整理</button>
+        </div>
+        <div class="table-wrap">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th>日期時間</th>
+                <th>動作</th>
+                <th>模型</th>
+                <th class="num">Input</th>
+                <th class="num">Output</th>
+                <th class="num">Thinking</th>
+                <th class="num">Total</th>
+                <th class="num">預估 USD</th>
+                <th class="num">預估台幣 (TWD)</th>
+              </tr>
+            </thead>
+            <tbody id="usage-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./assets/config.js?v=12"></script>
+  <script src="./assets/usage.js?v=12"></script>
+</body>
+</html>
