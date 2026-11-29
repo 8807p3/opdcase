@@ -69,3 +69,20 @@
 ### 待辦／保留事項
 - 年齡／學齡選項暫緩（先以現況實際跑診觀察）。
 - 試算表已預留 `叫號順序` 欄位，後續若有需要可無痛加上「排下一位」或拖曳排序。
+
+---
+
+## 2026-11-29｜AI Token 用量監控、模型彈性設定與看板提醒自訂
+
+### 完成項目
+1. **AI Token 用量與費用紀錄系統**（`usage.html`、`assets/usage.js`、`doctor.html`、`gas/Code.gs`）
+   - 於 `gas/Code.gs` 新增 `AI用量紀錄` 分頁，每次呼叫 Gemini API 自動記錄 `Input`、`Output`、`Thinking Tokens`、`Total Tokens` 及預估費用（USD / TWD）。
+   - 建立專屬統計頁 `usage.html`（受與看板相同之 `sessionStorage` + GAS 後端密碼保護），從 `doctor.html` 點「📊 AI 用量與費用紀錄」即可進入查看今日／累積費用、Thinking Tokens 佔比與最新 200 筆明細。
+2. **動態切換 AI 模型與思考強度**（`gas/Code.gs`）
+   - 於試算表 `Config` 分頁新增 `AI_MODEL`（預設改為性價比與速度更佳的 **`gemini-3.8-flash`**，2026 年底前單價 `$0.75 / $3.75`）與 `AI_THINKING`（預設 **`low`**）。
+   - 內建 `buildThinkingConfig_()` 防呆轉換器，支援 `off` / `low` / `medium` / `high`，自動對應 3.8/4 系列（`thinkingLevel`）與 2.5 系列（`thinkingBudget`），並保留 `gemini-2.5-flash`（`thinkingBudget: 0`）自動備援。
+3. **診間看板團隊提醒自訂**（`doctor.html`、`assets/doctor.js`、`gas/Code.gs`）
+   - 於 `Config` 分頁新增 `MSG_DOCTOR_DESC`，可直接在 Google 試算表修改看板上方說明文字（支援換行）提醒醫師與護理團隊。
+4. **流程確認**
+   - 確認護理／助理直接對「純拿藥」個案點選 `已看診` 時，`Code.gs` 僅結算該筆個案時間，不會中斷或影響診間正在 `看診中` 的醫師計時器。
+   - GAS 部署更新至版本 `@24`，前端同步推送至 GitHub Pages（`5dfdaef`）。
