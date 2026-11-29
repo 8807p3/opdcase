@@ -1,0 +1,550 @@
+function getOrCreateLogSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(LOG_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(LOG_SHEET_NAME);
+    sheet.appendRow(LOG_HEADERS);
+    sheet.setFrozenRows(1);
+    sheet
+      .getRange(1, 1, 1, LOG_HEADERS.length)
+      .setBackground("#16535a")
+      .setFontColor("#ffffff")
+      .setFontWeight("bold");
+  }
+  return sheet;
+}
+
+function logTokenUsage_(actionLabel, modelName, usageMetadata) {
+  try {
+    const u = usageMetadata || {};
+    const promptTokens = Number(u.promptTokenCount || 0);
+    const candidatesTokens = Number(u.candidatesTokenCount || 0);
+    const thoughtsTokens = Number(u.thoughtsTokenCount || 0);
+    const totalTokens = Number(
+      u.totalTokenCount || promptTokens + candidatesTokens + thoughtsTokens
+    );
+
+    const price = MODEL_PRICING[modelName] || { input: 1.5, output: 7.5 };
+    const costUsd =
+      (promptTokens * price.input +
+        (candidatesTokens + thoughtsTokens) * price.output) /
+      1000000;
+    const costTwd = costUsd * USD_TO_TWD;
+
+    const now = new Date();
+    const dateStr = Utilities.formatDate(now, "Asia/Taipei", "yyyy-MM-dd");
+    const timeStr = Utilities.formatDate(now, "Asia/Taipei", "HH:mm:ss");
+
+    const logSheet = getOrCreateLogSheet_();
+    logSheet.appendRow([
+      dateStr,
+      timeStr,
+      actionLabel || "unknown",
+      modelName,
+      promptTokens,
+      candidatesTokens,
+      thoughtsTokens,
+      totalTokens,
+      Number(costUsd.toFixed(6)),
+      Number(costTwd.toFixed(4)),
+    ]);
+  } catch (err) {
+    Logger.log("logTokenUsage_ error: " + err);
+  }
+}
+
+function buildThinkingConfig_(modelName, thinkingSetting) {
+  const m = String(modelName || "").toLowerCase();
+  const level = String(thinkingSetting || "low").toLowerCase().trim();
+  if (m.indexOf("flash-lite") !== -1) {
+    return null;
+  }
+  if (m.indexOf("2.5") !== -1) {
+    if (level === "off" || level === "none" || level === "0") {
+      return { thinkingBudget: 0 };
+    }
+    if (level === "medium") return { thinkingBudget: 4096 };
+    if (level === "high") return { thinkingBudget: 8192 };
+    return { thinkingBudget: 1024 };
+  }
+  // Gemini 3.8 / 4 系列支援 low / medium / high（不支援 off/minimal，自動安全降為 low）
+  if (level === "medium" || level === "high") {
+    return { thinkingLevel: level };
+  }
+  return { thinkingLevel: "low" };
+}
+
+function isOpenAiModel_(modelName) {
+  return /^(gpt-|o\d)/i.test(String(modelName || "").trim());
+}
+
+function getOpenAiApiKey_() {
+  const props = PropertiesService.getScriptProperties();
+  return (
+    props.getProperty("OPENAI_API_KEY") ||
+    props.getProperty("openAI_APIKEY") ||
+    ""
+  ).trim();
+}
+
+function buildOpenAiReasoningEffort_(thinkingSetting) {
+  const level = String(thinkingSetting || "low").trim().toLowerCase();
+  if (level === "off" || level === "none" || level === "minimal") return "none";
+  if (level === "medium" || level === "high" || level === "xhigh" || level === "max") {
+    return level;
+  }
+  return "low";
+}
+
+function toOpenAiSchema_(node) {
+  if (!node || typeof node !== "object") return node;
+  const out = {};
+  if (node.type) {
+    out.type = String(node.type).toLowerCase();
+  }
+  if (node.properties && typeof node.properties === "object") {
+    out.properties = {};
+    Object.keys(node.properties).forEach((k) => {
+      out.properties[k] = toOpenAiSchema_(node.properties[k]);
+    });
+    out.additionalProperties = false;
+  }
+  if (node.items) {
+    out.items = toOpenAiSchema_(node.items);
+  }
+  if (Array.isArray(node.required)) {
+    out.required = node.required.slice();
+  }
+  if (Array.isArray(node.enum)) {
+    out.enum = node.enum.slice();
+  }
+  return out;
+}
+
+function callOpenAiSingle_(
+  modelName,
+  prompt,
+  responseSchema,
+  temperature,
+  thinkingSetting,
+  actionLabel,
+  apiKey
+) {
+  try {
+    const reasoningEffort = buildOpenAiReasoningEffort_(thinkingSetting);
+    const payload = {
+      model: modelName,
+      messages: [{ role: "user", content: prompt }],
+      reasoning_effort: reasoningEffort,
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "clinic_response",
+          strict: true,
+          schema: toOpenAiSchema_(responseSchema),
+        },
+      },
+    };
+    if (reasoningEffort === "none" && typeof temperature === "number") {
+      payload.temperature = temperature;
+    }
+
+    const resp = UrlFetchApp.fetch(
+      "https://api.openai.com/v1/chat/completions",
+      {
+        method: "post",
+        contentType: "application/json",
+        headers: { Authorization: "Bearer " + apiKey },
+        muteHttpExceptions: true,
+        payload: JSON.stringify(payload),
+      }
+    );
+
+    if (resp.getResponseCode() !== 200) {
+      Logger.log(
+        `OpenAI ${modelName} HTTP ${resp.getResponseCode()}: ${resp.getContentText()}`
+      );
+      return null;
+    }
+
+    const body = JSON.parse(resp.getContentText());
+    if (body && body.usage) {
+      const u = body.usage;
+      const reasoningTokens =
+        (u.completion_tokens_details &&
+          u.completion_tokens_details.reasoning_tokens) ||
+        0;
+      const outputTokens = Math.max(
+        0,
+        Number(u.completion_tokens || 0) - Number(reasoningTokens)
+      );
+      logTokenUsage_(actionLabel, modelName, {
+        promptTokenCount: Number(u.prompt_tokens || 0),
+        candidatesTokenCount: outputTokens,
+        thoughtsTokenCount: Number(reasoningTokens),
+        totalTokenCount: Number(u.total_tokens || 0),
+      });
+    }
+
+    const rawText =
+      body &&
+      body.choices &&
+      body.choices[0] &&
+      body.choices[0].message &&
+      body.choices[0].message.content;
+    if (rawText) {
+      return JSON.parse(rawText);
+    }
+  } catch (err) {
+    Logger.log(`OpenAI ${modelName} error: ${err}`);
+  }
+  return null;
+}
+
+function callGeminiSingle_(
+  modelName,
+  thinkingConfig,
+  prompt,
+  responseSchema,
+  temperature,
+  actionLabel,
+  apiKey
+) {
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`;
+    const genConfig = {
+      temperature: temperature,
+      responseMimeType: "application/json",
+      responseSchema: responseSchema,
+    };
+    if (thinkingConfig) {
+      genConfig.thinkingConfig = thinkingConfig;
+    }
+    const resp = UrlFetchApp.fetch(endpoint, {
+      method: "post",
+      contentType: "application/json",
+      muteHttpExceptions: true,
+      payload: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: genConfig,
+      }),
+    });
+
+    if (resp.getResponseCode() !== 200) {
+      Logger.log(
+        `Gemini ${modelName} HTTP ${resp.getResponseCode()}: ${resp.getContentText()}`
+      );
+      return null;
+    }
+    const body = JSON.parse(resp.getContentText());
+    if (body && body.usageMetadata) {
+      logTokenUsage_(actionLabel, modelName, body.usageMetadata);
+    }
+    const parts =
+      body &&
+      body.candidates &&
+      body.candidates[0] &&
+      body.candidates[0].content &&
+      body.candidates[0].content.parts;
+    const textPart = Array.isArray(parts)
+      ? parts.find((p) => !p.thought && p.text) || parts[0]
+      : null;
+    const rawText = textPart && textPart.text;
+    if (rawText) {
+      return JSON.parse(rawText);
+    }
+  } catch (err) {
+    Logger.log(`Gemini ${modelName} error: ${err}`);
+  }
+  return null;
+}
+
+function callGeminiJson_(prompt, responseSchema, temperature, actionLabel) {
+  const configMap = getConfigMap_();
+  const primaryModel = String(configMap.AI_MODEL || GEMINI_MODEL).trim();
+  const thinkingSetting = configMap.AI_THINKING || "low";
+  const geminiKey = PropertiesService.getScriptProperties().getProperty(
+    "GEMINI_API_KEY"
+  );
+
+  if (isOpenAiModel_(primaryModel)) {
+    const openAiKey = getOpenAiApiKey_();
+    if (openAiKey) {
+      const openAiResult = callOpenAiSingle_(
+        primaryModel,
+        prompt,
+        responseSchema,
+        temperature,
+        thinkingSetting,
+        actionLabel,
+        openAiKey
+      );
+      if (openAiResult) return openAiResult;
+    } else {
+      Logger.log(
+        `AI_MODEL=${primaryModel} 但未設定 OPENAI_API_KEY，改用 ${GEMINI_FALLBACK_MODEL}`
+      );
+    }
+    if (!geminiKey) return null;
+    return callGeminiSingle_(
+      GEMINI_FALLBACK_MODEL,
+      { thinkingBudget: 0 },
+      prompt,
+      responseSchema,
+      temperature,
+      actionLabel,
+      geminiKey
+    );
+  }
+
+  if (!geminiKey) return null;
+
+  const primaryResult = callGeminiSingle_(
+    primaryModel,
+    buildThinkingConfig_(primaryModel, thinkingSetting),
+    prompt,
+    responseSchema,
+    temperature,
+    actionLabel,
+    geminiKey
+  );
+  if (primaryResult) return primaryResult;
+
+  if (primaryModel !== GEMINI_FALLBACK_MODEL) {
+    return callGeminiSingle_(
+      GEMINI_FALLBACK_MODEL,
+      { thinkingBudget: 0 },
+      prompt,
+      responseSchema,
+      temperature,
+      actionLabel,
+      geminiKey
+    );
+  }
+  return null;
+}
+
+function generateBlogGuide_(questionText, candidates, lang) {
+  if (!questionText && (!candidates || candidates.length === 0)) {
+    return null;
+  }
+
+  const isVi = lang === "vi";
+  const articlesBlock = (candidates || [])
+    .slice(0, 5)
+    .map(
+      (c, idx) =>
+        `【文章 ${idx + 1}】\n標題：${c.title}\n連結：${c.url}\n內容：${c.text}`
+    )
+    .join("\n\n");
+
+  const prompt = [
+    "你是兒童青少年精神科門診的衛教導讀編輯，正在協助候診的家長閱讀林醫師部落格《314風神學院》的文章。",
+    isVi
+      ? "【語言要求】家長使用越南語（Tiếng Việt），請將 summary 與 followUpQuestion 全部用自然溫暖的「越南語」撰寫；但 therapyNote 與 translatedOtherDetail 必須使用「繁體中文」給醫師看。"
+      : "【語言要求】家長使用繁體中文，summary、followUpQuestion 與 therapyNote 皆使用繁體中文。",
+    "請根據「家長的問題與狀況」以及「候選文章內容」，嚴格遵守以下規則：",
+    "1. 先判斷候選文章是否真的能回答家長的問題。若只是擦邊球、不相關，或家長問的是高度個別化的調藥/劑量問題，請將 suitable 設為 false，不要硬塞文章。",
+    isVi
+      ? "2. 若 suitable 為 true，請『只根據提供的文章內容』用越南語撰寫一段 200～300 字的導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「Xem thêm thông tin tại liên kết bên dưới:」"
+      : "2. 若 suitable 為 true，請『只根據提供的文章內容』撰寫一段 200～300 字的繁體中文導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「更多資訊請點選下面連結：」",
+    "3. selectedUrls 請填入最相關的 1～2 篇文章連結（必須完全符合上方提供的連結）。",
+    "4. 如果家長的問題寫得比較籠統（例如「最近不太好」、「老師說偷東西」、「情緒不好」），或沒有適合的文章，請在 followUpQuestion 提出 1～2 個簡短、好回答的事實釐清問題（例如發生頻率、持續多久、誘發情境），幫醫師先收集脈絡；若問題已很明確且有適合文章，followUpQuestion 可留空字串。",
+    "5. 請在 therapyNote 產生一段符合台灣精神科門診病歷記載規範的「支持性／再教育性心理治療紀錄草稿」（必須用繁體中文），",
+    getTherapyNoteRules_("Supportive Psychotherapy（或 Re-educative Psychotherapy）"),
+    isVi
+      ? "6. 若家長的問題中含有越南語文字，請在 translatedOtherDetail 提供精確的繁體中文翻譯；若無則留空字串。"
+      : "6. translatedOtherDetail 請留空字串。",
+    "",
+    `【家長的問題與狀況】\n${questionText || "（無）"}`,
+    "",
+    articlesBlock ? `【候選文章】\n${articlesBlock}` : "【候選文章】\n（無）",
+  ].join("\n");
+
+  const parsed = callGeminiJson_(
+    prompt,
+    {
+      type: "OBJECT",
+      properties: {
+        suitable: { type: "BOOLEAN" },
+        summary: { type: "STRING" },
+        followUpQuestion: { type: "STRING" },
+        therapyNote: { type: "STRING" },
+        translatedOtherDetail: { type: "STRING" },
+        selectedUrls: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+        },
+      },
+      required: [
+        "suitable",
+        "summary",
+        "followUpQuestion",
+        "therapyNote",
+        "translatedOtherDetail",
+        "selectedUrls",
+      ],
+    },
+    0.2,
+    "門診送出導讀"
+  );
+
+  if (!parsed) return null;
+  return {
+    suitable: Boolean(parsed.suitable),
+    summary: String(parsed.summary || "").trim(),
+    followUpQuestion: String(parsed.followUpQuestion || "").trim(),
+    therapyNote: formatTherapyNote_(parsed.therapyNote),
+    translatedOtherDetail: String(parsed.translatedOtherDetail || "").trim(),
+    selectedUrls: Array.isArray(parsed.selectedUrls)
+      ? parsed.selectedUrls
+      : [],
+  };
+}
+
+function handleFollowUpChat_(message, history, candidates, lang) {
+  const isVi = lang === "vi";
+  if (!message) {
+    return {
+      reply: isVi
+        ? "Đã ghi nhận thông tin bổ sung cho bác sĩ. Khi vào khám bác sĩ sẽ trao đổi trực tiếp với bạn."
+        : "已幫您把這段補充記錄下來，等一下進診間時醫師會親自為您說明與討論。",
+      therapyNote: "",
+      translatedMessage: "",
+      selectedUrls: [],
+    };
+  }
+
+  const articlesBlock = (candidates || [])
+    .slice(0, 5)
+    .map(
+      (c, idx) =>
+        `【文章 ${idx + 1}】\n標題：${c.title}\n連結：${c.url}\n內容：${c.text}`
+    )
+    .join("\n\n");
+
+  const historyBlock = (history || [])
+    .slice(-6)
+    .map((h) => `${h.role === "user" ? "家長" : "小幫手"}：${h.text}`)
+    .join("\n");
+
+  const prompt = [
+    "你是兒童青少年精神科門診的候診小幫手，正在與候診中的家長對話。",
+    isVi
+      ? "【語言要求】家長使用越南語（Tiếng Việt），reply 請用自然溫暖的「越南語」回覆；therapyNote 與 translatedMessage 必須使用「繁體中文」給醫師看。"
+      : "【語言要求】請使用繁體中文回覆。",
+    "家長可能有兩種情況：",
+    "A. 回答你剛才的釐清追問（補充孩子狀況的細節）→ 請溫暖簡短地確認已記錄給醫師，若仍有重要脈絡（如頻率、情境）未清楚可再補問最多 1 題。",
+    "B. 看完文章後有好奇的延伸問題 → 請『嚴格只根據下方提供的部落格文章』回答（120～220 字）；若文章沒有涵蓋或涉及個別調藥/診斷，絕對不可自行編造，請誠實告知需等進診間由醫師親自依孩子個別狀況評估解答。",
+    "",
+    "另外（therapyNote 病歷草稿規則）：",
+    "- 若本輪有從下方文章中挑選並附上連結（selectedUrls 非空），請同時在 therapyNote 產出一段更新後的「支持性／再教育性心理治療紀錄」（繁體中文）。",
+    getTherapyNoteRules_("Supportive Psychotherapy（或 Re-educative Psychotherapy）"),
+    "- 若本輪沒有附上新文章（selectedUrls 為空），therapyNote 請留空字串 \"\"。",
+    isVi
+      ? "- 若家長最新訊息為越南語，請在 translatedMessage 提供精確的繁體中文翻譯；否則留空字串。"
+      : "- translatedMessage 請留空字串。",
+    "",
+    historyBlock ? `【先前對話】\n${historyBlock}\n` : "",
+    `【家長最新訊息】\n${message}\n`,
+    articlesBlock ? `【可參考的《314風神學院》文章】\n${articlesBlock}` : "",
+  ].join("\n");
+
+  const parsed = callGeminiJson_(
+    prompt,
+    {
+      type: "OBJECT",
+      properties: {
+        reply: { type: "STRING" },
+        therapyNote: { type: "STRING" },
+        translatedMessage: { type: "STRING" },
+        selectedUrls: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+        },
+      },
+      required: ["reply", "therapyNote", "translatedMessage", "selectedUrls"],
+    },
+    0.25,
+    "對話追問"
+  );
+
+  if (!parsed) {
+    return {
+      reply: isVi
+        ? "Đã ghi nhận thông tin bổ sung! Bác sĩ sẽ trao đổi trực tiếp với bạn khi vào khám."
+        : "收到您的補充！我已經幫您記錄下來，等一下進診間時醫師會親自為您說明。",
+      therapyNote: "",
+      translatedMessage: "",
+      selectedUrls: [],
+    };
+  }
+
+  return {
+    reply: String(parsed.reply || "").trim(),
+    therapyNote: formatTherapyNote_(parsed.therapyNote),
+    translatedMessage: String(parsed.translatedMessage || "").trim(),
+    selectedUrls: Array.isArray(parsed.selectedUrls)
+      ? parsed.selectedUrls
+      : [],
+  };
+}
+
+function getTherapyNoteRules_(typeLabel) {
+  return [
+    "【心理治療病歷撰寫規範（極重要）】",
+    "- 視角：完全站在「醫師於診間進行心理治療介入」的 HIS 病歷視角撰寫，將臨床觀念直接轉化為心理治療技術用語（如：情緒承接與同理、認知再架構、行為因應策略訓練、親師協作與作息結構化引導、病識感建立）。",
+    "- 嚴禁引用任何閱讀材料！絕對不可出現「衛教」、「文章」、「文中」、「看文章」、「部落格」、「資料指出」、「資料顯示」、「網站」、「連結」等字眼（健保審查會將衛教視為一般診察而不予給付）。",
+    "- 嚴禁虛構尚未發生的診間對話或個案反應，只依據家長已知主訴與臨床治療切入點撰寫。",
+    "- 寫法對比：不可寫「文章指出返校宜由家長與學校合作」；應改寫為「引導家長採漸進式作息調整與視覺化日程建立可預期感，並討論親師與輔導室協作原則」。",
+    "- 格式嚴格為：",
+    `治療標題：${typeLabel} - <具體主題>`,
+    "相關內容記載：<約 60～120 字>",
+  ].join("\n");
+}
+
+function formatTherapyNote_(text) {
+  return String(text || "")
+    .trim()
+    .replace(/\s*(相關內容記載：)/g, "\n$1")
+    .replace(/(?:該|此|本)?(?:文章|文中|部落格|資料)(?:中)?(?:指出|提到|建議|說明|顯示)[，,：:\s]*/g, "");
+}
+
+function rewriteTherapyNote_(targetType, currentNote, contextText) {
+  const isSupportive = targetType === "Supportive";
+  const typeLabel = isSupportive
+    ? "Supportive Psychotherapy"
+    : "Re-educative Psychotherapy";
+  const styleGuide = isSupportive
+    ? "重點放在：情緒承接與同理、減輕症狀與教養壓力負荷、維繫治療聯盟與疾病適應支持。"
+    : "重點放在：病識感建立、認知再架構、具體行為修正與環境／執行功能適應技巧引導。";
+
+  const prompt = [
+    `請將以下兒童青少年精神科心理治療紀錄草稿改寫為「${typeLabel}」格式（繁體中文）。`,
+    styleGuide,
+    getTherapyNoteRules_(typeLabel),
+    "",
+    `【原紀錄】\n${currentNote || "（無）"}`,
+    `【個案補充背景】\n${contextText || "（無）"}`,
+  ].join("\n");
+
+  const parsed = callGeminiJson_(
+    prompt,
+    {
+      type: "OBJECT",
+      properties: {
+        therapyNote: { type: "STRING" },
+      },
+      required: ["therapyNote"],
+    },
+    0.2,
+    "切換治療紀錄"
+  );
+
+  return parsed && parsed.therapyNote
+    ? formatTherapyNote_(parsed.therapyNote)
+    : "";
+}
+

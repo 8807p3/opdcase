@@ -597,35 +597,54 @@ textarea {
 
 .doctor-meta-box {
   margin-top: 10px;
-  padding: 10px 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  padding: 8px 0 0;
+  background: transparent;
+  border-top: 1px dashed #e2e8f0;
 }
 
 .tag-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin-bottom: 8px;
 }
 
 .tag-chip {
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #475569;
+  border: 1px solid #e2e8f0;
+  background: transparent;
+  color: #94a3b8;
   border-radius: 999px;
-  padding: 3px 10px;
-  font-size: 0.78rem;
-  font-weight: 600;
+  padding: 2px 9px;
+  font-size: 0.76rem;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.12s;
+}
+
+.tag-chip:hover {
+  border-color: #cbd5e1;
+  color: #475569;
+  background: #f8fafc;
 }
 
 .tag-chip.active {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
+  font-weight: 600;
+}
+
+.btn-quiet {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #1e293b;
+  border-color: #e2e8f0;
 }
 
 .doctor-note-row {

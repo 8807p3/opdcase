@@ -608,7 +608,7 @@
     const isNurse = currentRole === "nurse";
     const mkBtn = (nextStatus, label, primary = false) =>
       `<button type="button" class="btn btn-sm ${
-        primary ? "btn-primary" : "btn-secondary"
+        primary ? "btn-primary" : "btn-quiet"
       } status-btn" style="width:auto;padding:5px 10px;font-size:0.8rem;" data-id="${idAttr}" data-next="${escapeHtml(
         nextStatus
       )}">${escapeHtml(label)}</button>`;
@@ -893,18 +893,18 @@
                   ? "Re-educative"
                   : "Supportive";
                 const isRewriting = rewritingIds.has(r.id);
-                return `<div style="margin-top:10px;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #1f6f78;border-radius:8px;">
+                return `<div style="margin-top:8px;padding:8px 12px;background:#f8fafc;border-left:3px solid #1f6f78;border-radius:6px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px;flex-wrap:wrap;">
-                    <strong style="color:#16535a;font-size:0.88rem;">🧠 心理治療紀錄草稿</strong>
-                    <div style="display:flex;gap:6px;">
-                      <button type="button" class="btn btn-secondary btn-sm switch-note-btn" data-note-id="${escapeHtml(
+                    <strong style="color:#16535a;font-size:0.86rem;">🧠 心理治療紀錄草稿</strong>
+                    <div style="display:flex;gap:4px;">
+                      <button type="button" class="btn btn-quiet btn-sm switch-note-btn" data-note-id="${escapeHtml(
                         r.id
-                      )}" data-target-type="${nextType}" style="padding:3px 9px;font-size:0.78rem;" ${
+                      )}" data-target-type="${nextType}" style="padding:2px 8px;font-size:0.78rem;" ${
                   isRewriting ? "disabled" : ""
                 }>${isRewriting ? "轉換中…" : `切換為 ${nextType}`}</button>
-                      <button type="button" class="btn btn-secondary btn-sm copy-note-btn" data-note-id="${escapeHtml(
+                      <button type="button" class="btn btn-quiet btn-sm copy-note-btn" data-note-id="${escapeHtml(
                         r.id
-                      )}" style="padding:3px 9px;font-size:0.78rem;">複製紀錄</button>
+                      )}" style="padding:2px 8px;font-size:0.78rem;">複製紀錄</button>
                     </div>
                   </div>
                   <div style="white-space:pre-line;font-size:0.88rem;color:#334155;line-height:1.55;">${escapeHtml(
