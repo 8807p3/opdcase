@@ -16,13 +16,13 @@ const CONFIG_SHEET_NAME = "Config";
 const DEFAULT_DOCTOR_PIN = "58100";
 const DEFAULT_DOCTOR_TAGS =
   "初診,調藥,行為/情緒長談,證明/鑑定,危機處置,家庭會談";
-const GEMINI_MODEL = "gemini-4-hydrogen";
+const GEMINI_MODEL = "gemini-3.8-flash";
 const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
 const USD_TO_TWD = 32.5;
 const MODEL_PRICING = {
   "gemini-4-hydrogen": { input: 1.5, output: 7.5 },
   "gemini-2.5-flash": { input: 0.3, output: 2.5 },
-  "gemini-3.8-flash": { input: 0.5, output: 3.0 },
+  "gemini-3.8-flash": { input: 0.75, output: 3.75 },
   "gemini-3.5-flash-lite": { input: 0.1, output: 0.4 },
 };
 const LOG_HEADERS = [
@@ -155,6 +155,16 @@ const CONFIG_DEFAULTS = [
     "MSG_DOCTOR_DESC",
     "",
     "診間看板上方說明／團隊提醒文字（留空則使用系統預設）",
+  ],
+  [
+    "AI_MODEL",
+    GEMINI_MODEL,
+    "AI 模型（可填 gemini-3.8-flash / gemini-4-hydrogen / gemini-2.5-flash / gemini-3.5-flash-lite）",
+  ],
+  [
+    "AI_THINKING",
+    "low",
+    "思考強度（可填 off / low / medium / high；3.8 與 4 系列最低為 low）",
   ],
 ];
 
@@ -656,34 +666,71 @@ function doGet(e) {
   return getRecordsResponse_(e && e.parameter ? e.parameter.date : "");
 }
 
+function buildThinkingConfig_(modelName, thinkingSetting) {
+  const m = String(modelName || "").toLowerCase();
+  const level = String(thinkingSetting || "low").toLowerCase().trim();
+  if (m.indexOf("flash-lite") !== -1) {
+    return null;
+  }
+  if (m.indexOf("2.5") !== -1) {
+    if (level === "off" || level === "none" || level === "0") {
+      return { thinkingBudget: 0 };
+    }
+    if (level === "medium") return { thinkingBudget: 4096 };
+    if (level === "high") return { thinkingBudget: 8192 };
+    return { thinkingBudget: 1024 };
+  }
+  // Gemini 3.8 / 4 系列支援 low / medium / high（不支援 off/minimal，自動安全降為 low）
+  if (level === "medium" || level === "high") {
+    return { thinkingLevel: level };
+  }
+  return { thinkingLevel: "low" };
+}
+
 function callGeminiJson_(prompt, responseSchema, temperature, actionLabel) {
   const apiKey = PropertiesService.getScriptProperties().getProperty(
     "GEMINI_API_KEY"
   );
   if (!apiKey) return null;
 
+  const configMap = getConfigMap_();
+  const primaryModel = configMap.AI_MODEL || GEMINI_MODEL;
+  const thinkingSetting = configMap.AI_THINKING || "low";
+
   const modelConfigs = [
-    { name: GEMINI_MODEL, thinkingConfig: { thinkingLevel: "low" } },
-    { name: GEMINI_FALLBACK_MODEL, thinkingConfig: { thinkingBudget: 0 } },
+    {
+      name: primaryModel,
+      thinkingConfig: buildThinkingConfig_(primaryModel, thinkingSetting),
+    },
   ];
+  if (primaryModel !== GEMINI_FALLBACK_MODEL) {
+    modelConfigs.push({
+      name: GEMINI_FALLBACK_MODEL,
+      thinkingConfig: { thinkingBudget: 0 },
+    });
+  }
+
   for (let i = 0; i < modelConfigs.length; i++) {
     const modelCfg = modelConfigs[i];
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelCfg.name}:generateContent?key=${encodeURIComponent(
         apiKey
       )}`;
+      const genConfig = {
+        temperature: temperature,
+        responseMimeType: "application/json",
+        responseSchema: responseSchema,
+      };
+      if (modelCfg.thinkingConfig) {
+        genConfig.thinkingConfig = modelCfg.thinkingConfig;
+      }
       const resp = UrlFetchApp.fetch(endpoint, {
         method: "post",
         contentType: "application/json",
         muteHttpExceptions: true,
         payload: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: temperature,
-            responseMimeType: "application/json",
-            responseSchema: responseSchema,
-            thinkingConfig: modelCfg.thinkingConfig,
-          },
+          generationConfig: genConfig,
         }),
       });
 
