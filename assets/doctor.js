@@ -9,6 +9,8 @@
   const gateFvBtns = Array.from(document.querySelectorAll(".gate-fv-btn"));
   const dashboard = document.getElementById("dashboard");
 
+  const doctorHeaderDesc = document.getElementById("doctor-header-desc");
+  const DEFAULT_DOCTOR_DESC = doctorHeaderDesc ? doctorHeaderDesc.textContent : "";
   const modeNotice = document.getElementById("mode-notice");
   const clinicStatusBadge = document.getElementById("clinic-status-badge");
   const toggleClinicBtn = document.getElementById("toggle-clinic-btn");
@@ -286,6 +288,10 @@
     }
     if (Array.isArray(json.doctorTags) && json.doctorTags.length > 0) {
       doctorTags = json.doctorTags;
+    }
+    if (doctorHeaderDesc && json.publicConfig) {
+      const customDesc = (json.publicConfig.MSG_DOCTOR_DESC || "").trim();
+      doctorHeaderDesc.textContent = customDesc || DEFAULT_DOCTOR_DESC;
     }
     renderStats();
     renderRecords();

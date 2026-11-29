@@ -151,6 +151,11 @@ const CONFIG_DEFAULTS = [
     "",
     "複診送出成功頂端提示語（留空則使用系統預設）",
   ],
+  [
+    "MSG_DOCTOR_DESC",
+    "",
+    "診間看板上方說明／團隊提醒文字（留空則使用系統預設）",
+  ],
 ];
 
 const PUBLIC_CONFIG_KEYS = [
@@ -162,6 +167,7 @@ const PUBLIC_CONFIG_KEYS = [
   "MSG_FIRST_VISIT_STAFF",
   "MSG_FIRST_VISIT_DONE",
   "MSG_FOLLOWUP_SENT",
+  "MSG_DOCTOR_DESC",
 ];
 
 function formatSheetHeader_(sheet) {
