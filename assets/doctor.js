@@ -34,9 +34,7 @@
   const statPaused = document.getElementById("stat-paused");
   const statDone = document.getElementById("stat-done");
   const statAvgWait = document.getElementById("stat-avg-wait");
-  const statMaxWait = document.getElementById("stat-max-wait");
   const statAvgConsult = document.getElementById("stat-avg-consult");
-  const statMaxConsult = document.getElementById("stat-max-consult");
 
   const recordsList = document.getElementById("records-list");
   const filterSelect = document.getElementById("filter-status");
@@ -499,19 +497,9 @@
         ? (waits.reduce((a, b) => a + b, 0) / waits.length).toFixed(1)
         : "-";
     }
-    if (statMaxWait) {
-      statMaxWait.textContent = waits.length
-        ? String(Math.round(Math.max(...waits) * 10) / 10)
-        : "-";
-    }
     if (statAvgConsult) {
       statAvgConsult.textContent = consults.length
         ? (consults.reduce((a, b) => a + b, 0) / consults.length).toFixed(1)
-        : "-";
-    }
-    if (statMaxConsult) {
-      statMaxConsult.textContent = consults.length
-        ? String(Math.round(Math.max(...consults) * 10) / 10)
         : "-";
     }
   }
