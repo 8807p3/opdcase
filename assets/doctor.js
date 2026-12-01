@@ -50,6 +50,9 @@
     "危機處置",
     "家庭會談",
   ];
+  let hoverNurseCardId = null;
+  const pinnedNurseCardIds = new Set();
+  let nurseHoverEnterTimer = null;
 
   const nowDemo = Date.now();
   const DEMO_RECORDS = [
@@ -919,6 +922,30 @@
             : "";
 
         const activeTagSet = new Set(r.doctorTags || []);
+        const isNurseCompact = !isDoctor;
+        const isNurseExpanded =
+          isNurseCompact &&
+          (r.id === hoverNurseCardId || pinnedNurseCardIds.has(r.id));
+        const nurseActiveTagsHtml =
+          isNurseCompact && r.doctorTags && r.doctorTags.length > 0
+            ? `<span class="nurse-active-tags">${r.doctorTags
+                .map(
+                  (tag) =>
+                    `<button type="button" class="tag-chip active" data-tag-id="${escapeHtml(
+                      r.id
+                    )}" data-tag="${escapeHtml(
+                      tag
+                    )}" style="padding:1px 7px;font-size:0.74rem;">${escapeHtml(
+                      tag
+                    )}</button>`
+                )
+                .join("")}</span>`
+            : "";
+        const nursePreviewText = isFirst
+          ? `報到類型：${r.visitType || "初診"}${
+              r.intakeDoneTime ? ` ｜ 問完 ${r.intakeDoneTime}` : ""
+            }`
+          : summaryText;
         const doctorMetaHtml = `<div class="doctor-meta-box">
             <div class="tag-chips" ${isDoctor ? "" : 'style="margin-bottom:0;"'}>
               ${doctorTags
@@ -951,26 +978,38 @@
         return `
         <article class="patient-card ${
           r.selfHarm ? "is-danger" : meta.cardClass
-        }">
+        }${isNurseCompact ? " is-nurse-compact" : ""}${
+          isNurseExpanded ? " is-expanded" : ""
+        }" data-card-id="${escapeHtml(r.id)}">
           <div class="patient-head">
-            <div>
-              <span class="patient-name">${escapeHtml(displayTitle)}</span>
-              <span style="color:#64748b;font-size:0.86rem;margin-left:8px;">
-                報到 ${escapeHtml((r.timestamp || "").slice(0, 5))}
-              </span>
+            <div class="${isNurseCompact ? "nurse-head-left" : ""}">
+              <div>
+                <span class="patient-name">${escapeHtml(displayTitle)}</span>
+                <span style="color:#64748b;font-size:0.86rem;margin-left:8px;">
+                  報到 ${escapeHtml((r.timestamp || "").slice(0, 5))}
+                </span>
+                ${
+                  isFirst
+                    ? `<span class="badge badge-first-visit" style="margin-left:6px;">初診</span>`
+                    : ""
+                }
+                ${
+                  isVi
+                    ? `<span class="badge badge-lang-vi" style="margin-left:4px;">🇻🇳 越語</span>`
+                    : ""
+                }
+                ${
+                  r.selfHarm
+                    ? `<span class="badge badge-danger" style="margin-left:4px;">⚠️ 自傷風險</span>`
+                    : ""
+                }
+                ${nurseActiveTagsHtml}
+              </div>
               ${
-                isFirst
-                  ? `<span class="badge badge-first-visit" style="margin-left:6px;">初診</span>`
-                  : ""
-              }
-              ${
-                isVi
-                  ? `<span class="badge badge-lang-vi" style="margin-left:4px;">🇻🇳 越語</span>`
-                  : ""
-              }
-              ${
-                r.selfHarm
-                  ? `<span class="badge badge-danger" style="margin-left:4px;">⚠️ 自傷風險</span>`
+                isNurseCompact && nursePreviewText
+                  ? `<div class="nurse-preview-line${
+                      r.issues && r.issues.length > 0 ? " has-issues" : ""
+                    }">${escapeHtml(nursePreviewText)}</div>`
                   : ""
               }
             </div>
@@ -983,7 +1022,9 @@
             </div>
           </div>
 
-          <div style="font-size:0.94rem;line-height:1.65;">
+          <div class="${
+            isNurseCompact ? "nurse-expand-body" : ""
+          }" style="font-size:0.94rem;line-height:1.65;">
             ${bodyHtml}
             ${
               timeMetrics.length > 0
@@ -1009,6 +1050,47 @@
       .join("");
 
     updateLiveTimers();
+
+    recordsList.querySelectorAll(".patient-card.is-nurse-compact").forEach((card) => {
+      const cardId = card.dataset.cardId;
+      card.addEventListener("mouseenter", () => {
+        clearTimeout(nurseHoverEnterTimer);
+        nurseHoverEnterTimer = setTimeout(() => {
+          hoverNurseCardId = cardId;
+          recordsList
+            .querySelectorAll(".patient-card.is-nurse-compact.is-expanded")
+            .forEach((el) => {
+              if (el !== card && !pinnedNurseCardIds.has(el.dataset.cardId)) {
+                el.classList.remove("is-expanded");
+              }
+            });
+          card.classList.add("is-expanded");
+        }, 150);
+      });
+      card.addEventListener("mouseleave", () => {
+        clearTimeout(nurseHoverEnterTimer);
+        setTimeout(() => {
+          if (!card.matches(":hover") && hoverNurseCardId === cardId) {
+            hoverNurseCardId = null;
+            if (!pinnedNurseCardIds.has(cardId)) {
+              card.classList.remove("is-expanded");
+            }
+          }
+        }, 100);
+      });
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("button, a, input")) return;
+        if (pinnedNurseCardIds.has(cardId)) {
+          pinnedNurseCardIds.delete(cardId);
+          if (hoverNurseCardId !== cardId) {
+            card.classList.remove("is-expanded");
+          }
+        } else {
+          pinnedNurseCardIds.add(cardId);
+          card.classList.add("is-expanded");
+        }
+      });
+    });
 
     recordsList.querySelectorAll(".status-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
