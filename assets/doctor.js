@@ -718,55 +718,63 @@
 
   async function transitionStatus(id, targetStatus) {
     const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
-    if (!gasUrl) {
-      const nowMs = Date.now();
-      currentRecords = currentRecords.map((r) => {
-        if (targetStatus === "看診中" && r.status === "看診中" && r.id !== id) {
-          const seg = r.timing?.segStartMs ? nowMs - r.timing.segStartMs : 0;
-          const totalConsult = (r.timing?.consultMs || 0) + seg;
-          return {
-            ...r,
-            status: "已看診",
-            consultMinutes: Math.round((totalConsult / 60000) * 10) / 10,
-            timing: {
-              ...(r.timing || {}),
-              segStartMs: 0,
-              consultMs: totalConsult,
-              finishedMs: nowMs,
-            },
-          };
-        }
-        if (r.id !== id) return r;
-        const t = { ...(r.timing || {}) };
-        if (targetStatus === "看診中") {
-          t.segStartMs = nowMs;
-          if (!t.firstConsultMs) t.firstConsultMs = nowMs;
-        } else if (targetStatus === "測驗／問卷中") {
-          if (t.segStartMs) {
-            t.consultMs = (t.consultMs || 0) + (nowMs - t.segStartMs);
-            t.segStartMs = 0;
-          }
-          t.pauseStartMs = nowMs;
-        } else if (targetStatus === "測驗完成待看") {
-          if (t.pauseStartMs) {
-            t.pauseMs = (t.pauseMs || 0) + (nowMs - t.pauseStartMs);
-            t.pauseStartMs = 0;
-          }
-        } else if (targetStatus === "已看診") {
-          if (t.segStartMs) {
-            t.consultMs = (t.consultMs || 0) + (nowMs - t.segStartMs);
-            t.segStartMs = 0;
-          }
-          t.finishedMs = nowMs;
-        }
-        return { ...r, status: targetStatus, timing: t };
-      });
-      renderStats();
-      renderRecords();
-      return;
-    }
-
+    const prevRecords = currentRecords;
+    const nowMs = Date.now();
     mutationEpoch++;
+    if (hoverNurseCardId === id) hoverNurseCardId = null;
+    pinnedNurseCardIds.delete(id);
+
+    currentRecords = currentRecords.map((r) => {
+      if (targetStatus === "看診中" && r.status === "看診中" && r.id !== id) {
+        const seg = r.timing?.segStartMs ? nowMs - r.timing.segStartMs : 0;
+        const totalConsult = (r.timing?.consultMs || 0) + seg;
+        return {
+          ...r,
+          status: "已看診",
+          consultMinutes: Math.round((totalConsult / 60000) * 10) / 10,
+          timing: {
+            ...(r.timing || {}),
+            segStartMs: 0,
+            consultMs: totalConsult,
+            finishedMs: nowMs,
+          },
+        };
+      }
+      if (r.id !== id) return r;
+      const t = { ...(r.timing || {}) };
+      if (targetStatus === "初診已問完" || targetStatus === "待看診") {
+        if (!t.intakeDoneMs && r.status === "初診待問") {
+          t.intakeDoneMs = nowMs;
+        }
+      }
+      if (targetStatus === "看診中") {
+        t.segStartMs = nowMs;
+        if (!t.firstConsultMs) t.firstConsultMs = nowMs;
+      } else if (targetStatus === "測驗／問卷中") {
+        if (t.segStartMs) {
+          t.consultMs = (t.consultMs || 0) + (nowMs - t.segStartMs);
+          t.segStartMs = 0;
+        }
+        t.pauseStartMs = nowMs;
+      } else if (targetStatus === "測驗完成待看") {
+        if (t.pauseStartMs) {
+          t.pauseMs = (t.pauseMs || 0) + (nowMs - t.pauseStartMs);
+          t.pauseStartMs = 0;
+        }
+      } else if (targetStatus === "已看診") {
+        if (t.segStartMs) {
+          t.consultMs = (t.consultMs || 0) + (nowMs - t.segStartMs);
+          t.segStartMs = 0;
+        }
+        t.finishedMs = nowMs;
+      }
+      return { ...r, status: targetStatus, timing: t };
+    });
+    renderStats();
+    renderRecords();
+
+    if (!gasUrl) return;
+
     try {
       const json = await doctorPost({
         action: "transitionStatus",
@@ -778,6 +786,9 @@
       mutationEpoch++;
       applyServerState(json);
     } catch (err) {
+      currentRecords = prevRecords;
+      renderStats();
+      renderRecords();
       if (err.message !== "unauthorized") {
         alert("更新狀態失敗：" + err.message);
       }
