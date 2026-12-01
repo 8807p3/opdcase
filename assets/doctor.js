@@ -796,8 +796,8 @@
           }
         : r
     );
+    renderRecords();
     if (!gasUrl) {
-      renderRecords();
       return;
     }
     try {
