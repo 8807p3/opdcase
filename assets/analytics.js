@@ -166,11 +166,18 @@
     );
     const totalSt = calcStats(list.map((r) => r.totalMinutes));
 
+    const totalSessionKeys = new Set(
+      list.map((r) => `${r.date}_${getSessionName(r.timestamp)}`)
+    );
+    const totalSessions = totalSessionKeys.size;
+    const avgPerSession =
+      totalSessions > 0 ? Math.round((total / totalSessions) * 10) / 10 : 0;
+
     kpiGrid.innerHTML = `
       <div class="stat-card">
         <div class="stat-label">總看診人次</div>
         <div class="stat-value">${total}</div>
-        <div class="stat-sub">複診 ${followList.length} ｜ 初診 ${firstList.length}${
+        <div class="stat-sub">共 ${totalSessions} 診 · 平均 ${avgPerSession} 人/診<br>複診 ${followList.length} ｜ 初診 ${firstList.length}${
       viCount ? ` ｜ 🇻🇳 ${viCount}` : ""
     }</div>
       </div>
@@ -216,6 +223,9 @@
     sessionTbody.innerHTML = sessions
       .map((sName) => {
         const sub = list.filter((r) => getSessionName(r.timestamp) === sName);
+        const sessCount = new Set(sub.map((r) => r.date)).size;
+        const perSess =
+          sessCount > 0 ? Math.round((sub.length / sessCount) * 10) / 10 : "-";
         const fCount = sub.filter((r) =>
           String(r.visitType || "").startsWith("初診")
         ).length;
@@ -223,7 +233,9 @@
         const c = calcStats(sub.map((r) => r.consultMinutes));
         return `<tr>
           <td><strong>${sName}</strong></td>
+          <td class="num">${sessCount}</td>
           <td class="num">${sub.length} (${fCount})</td>
+          <td class="num"><strong>${perSess}</strong></td>
           <td class="num">${fmtNum(w.avg)}</td>
           <td class="num">${fmtNum(w.max)}</td>
           <td class="num">${fmtNum(c.avg)}</td>
