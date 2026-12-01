@@ -683,24 +683,24 @@ textarea {
   color: #5b21b6;
 }
 
-/* 護理跟診精簡卡片（未展開僅顯示單行，滑鼠停住／點擊才展開） */
-.patient-card.is-nurse-compact {
+/* 精簡卡片（未展開僅顯示單行，滑鼠停住／點擊或「看診中」才展開） */
+.patient-card.is-compact {
   padding: 10px 14px;
   margin-bottom: 8px;
   cursor: pointer;
 }
 
-.patient-card.is-nurse-compact .patient-head {
+.patient-card.is-compact .patient-head {
   align-items: center;
   margin-bottom: 0;
 }
 
-.nurse-head-left {
+.compact-head-left {
   flex: 1;
   min-width: 0;
 }
 
-.nurse-active-tags {
+.compact-active-tags {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -708,7 +708,7 @@ textarea {
   margin-left: 6px;
 }
 
-.nurse-preview-line {
+.compact-preview-line {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -717,28 +717,28 @@ textarea {
   margin-top: 2px;
 }
 
-.nurse-preview-line.has-issues {
+.compact-preview-line.has-issues {
   color: #9a3412;
 }
 
-.patient-card.is-nurse-compact .nurse-expand-body {
+.patient-card.is-compact .compact-expand-body {
   display: none;
 }
 
-.patient-card.is-nurse-compact.is-expanded {
+.patient-card.is-compact.is-expanded {
   padding: 14px 16px;
 }
 
-.patient-card.is-nurse-compact.is-expanded .patient-head {
+.patient-card.is-compact.is-expanded .patient-head {
   align-items: flex-start;
   margin-bottom: 8px;
 }
 
-.patient-card.is-nurse-compact.is-expanded .nurse-preview-line,
-.patient-card.is-nurse-compact.is-expanded .nurse-active-tags {
+.patient-card.is-compact.is-expanded .compact-preview-line,
+.patient-card.is-compact.is-expanded .compact-active-tags {
   display: none;
 }
 
-.patient-card.is-nurse-compact.is-expanded .nurse-expand-body {
+.patient-card.is-compact.is-expanded .compact-expand-body {
   display: block;
 }
