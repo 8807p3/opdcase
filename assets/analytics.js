@@ -150,11 +150,16 @@
     const viCount = list.filter((r) => r.lang === "vi").length;
     const selfHarmCount = list.filter((r) => r.selfHarm).length;
     const certCount = list.filter((r) => r.hasCert).length;
-    const medOnlyCount = followList.filter(
-      (r) => r.q1 === "純拿藥" || String(r.q1 || "").includes("領藥")
+    const isMedOnly = (q1) => {
+      const s = String(q1 || "");
+      return s.includes("拿藥") || s.includes("領藥");
+    };
+    const medOnlyCount = followList.filter((r) => isMedOnly(r.q1)).length;
+    const notStartedCount = followList.filter(
+      (r) => r.q1 === "尚未開始服藥"
     ).length;
     const discussCount = followList.filter(
-      (r) => r.q1 && r.q1 !== "純拿藥" && !String(r.q1).includes("領藥")
+      (r) => r.q1 && !isMedOnly(r.q1) && r.q1 !== "尚未開始服藥"
     ).length;
 
     const waitSt = calcStats(list.map((r) => r.waitMinutes));
@@ -213,8 +218,10 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">分流與風險</div>
-        <div class="stat-value" style="font-size:1.15rem;">討論 ${discussCount} / 領藥 ${medOnlyCount}</div>
-        <div class="stat-sub">⚠️ 自傷 ${selfHarmCount} 人 ｜ 📄 證明 ${certCount} 人</div>
+        <div class="stat-value" style="font-size:1.15rem;">討論 ${discussCount} / 拿藥 ${medOnlyCount}</div>
+        <div class="stat-sub">${
+          notStartedCount ? `未服藥 ${notStartedCount} ｜ ` : ""
+        }⚠️ 自傷 ${selfHarmCount} 人 ｜ 📄 證明 ${certCount} 人</div>
       </div>
     `;
 
