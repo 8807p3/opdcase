@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>門診營運與臨床分析｜兒青門診</title>
+  <link rel="stylesheet" href="./assets/style.css?v=12" />
+  <style>
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin-top: 4px;
+    }
+    .stat-sub {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-top: 3px;
+      line-height: 1.45;
+    }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .filter-group {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .range-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .hbar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hbar-row {
+      display: grid;
+      grid-template-columns: minmax(105px, 42%) 1fr auto;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.86rem;
+    }
+    .hbar-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #334155;
+    }
+    .hbar-track {
+      height: 10px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .hbar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      min-width: 2px;
+    }
+    .hbar-fill.warn {
+      background: #d97706;
+    }
+    .hbar-val {
+      font-variant-numeric: tabular-nums;
+      color: #475569;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table.log-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    table.log-table th,
+    table.log-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      white-space: nowrap;
+    }
+    table.log-table th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 600;
+    }
+    table.log-table td.num,
+    table.log-table th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div class="container wide">
+    <header class="page-header">
+      <div class="header-top">
+        <div>
+          <h1>📈 門診營運與臨床分析</h1>
+          <p class="subtitle">依報到時間自動區分早／午／夜診，統計等待、看診效率與臨床需求分布</p>
+        </div>
+        <div class="inline-row">
+          <a href="./doctor.html" class="btn btn-secondary btn-sm" style="text-decoration:none;">← 回診間看板</a>
+          <a href="./usage.html" class="btn btn-secondary btn-sm" style="text-decoration:none;">📊 AI 用量</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- 密碼驗證門檻 -->
+    <section id="pin-gate" class="card" style="max-width:440px;margin:28px auto;">
+      <h2 class="card-title">🔐 診間密碼驗證</h2>
+      <p style="font-size:0.92rem;color:#64748b;margin-top:0;">
+        請輸入看板存取密碼以檢視門診營運分析。
+      </p>
+      <div class="field-group">
+        <label class="field-label" for="pin-input">存取密碼</label>
+        <input type="password" id="pin-input" placeholder="請輸入密碼" autocomplete="current-password" />
+      </div>
+      <button type="button" id="pin-btn" class="btn btn-primary" style="width:100%;">進入分析頁</button>
+      <div id="pin-error" class="alert alert-danger hidden" style="margin-top:12px;"></div>
+    </section>
+
+    <main id="analytics-main" class="hidden">
+      <div id="analytics-notice" class="alert alert-info hidden"></div>
+
+      <!-- 篩選列 -->
+      <section class="card" style="padding:12px 16px;">
+        <div class="filter-bar" style="margin-bottom:0;">
+          <div class="filter-group">
+            <button type="button" class="btn btn-secondary btn-sm range-btn" data-range="today">今日</button>
+            <button type="button" class="btn btn-secondary btn-sm range-btn active" data-range="7d">近 7 天</button>
+            <button type="button" class="btn btn-secondary btn-sm range-btn" data-range="30d">近 30 天</button>
+            <button type="button" class="btn btn-secondary btn-sm range-btn" data-range="all">全部</button>
+          </div>
+          <div class="filter-group">
+            <input type="date" id="start-date" style="width:auto;padding:4px 8px;font-size:0.84rem;" />
+            <span style="color:#64748b;font-size:0.84rem;">～</span>
+            <input type="date" id="end-date" style="width:auto;padding:4px 8px;font-size:0.84rem;" />
+          </div>
+          <div class="filter-group">
+            <select id="session-filter" style="width:auto;padding:4px 8px;font-size:0.84rem;">
+              <option value="all">診別：全部</option>
+              <option value="早診">早診（&lt;12:30）</option>
+              <option value="午診">午診（12:30–17:29）</option>
+              <option value="夜診">夜診（≥17:30）</option>
+            </select>
+            <select id="visit-filter" style="width:auto;padding:4px 8px;font-size:0.84rem;">
+              <option value="all">類型：全部</option>
+              <option value="複診">僅複診</option>
+              <option value="初診">僅初診</option>
+            </select>
+          </div>
+          <div class="filter-group" style="margin-left:auto;">
+            <button type="button" id="refresh-btn" class="btn btn-secondary btn-sm">↻ 重新載入</button>
+            <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">⬇ 匯出 CSV</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPI 卡片 -->
+      <div id="kpi-grid" class="stats-grid"></div>
+
+      <!-- 早午夜診對比 & 時段分布 -->
+      <div class="two-col">
+        <section class="card" style="margin-bottom:0;">
+          <h2 class="card-title">🕒 早／午／夜診效率對比</h2>
+          <p style="font-size:0.8rem;color:#64748b;margin:-6px 0 10px;">
+            依家長報到／送出時間切分，看診超時跨時段不影響歸類
+          </p>
+          <div class="table-wrap">
+            <table class="log-table">
+              <thead>
+                <tr>
+                  <th>診別</th>
+                  <th class="num">人次 (初)</th>
+                  <th class="num">平均等</th>
+                  <th class="num">最久等</th>
+                  <th class="num">平均看</th>
+                  <th class="num">最久看</th>
+                </tr>
+              </thead>
+              <tbody id="session-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" style="margin-bottom:0;">
+          <h2 class="card-title">📊 各報到時段人數與平均等待</h2>
+          <div id="hourly-chart" class="hbar-list"></div>
+        </section>
+      </div>
+
+      <!-- 臨床與衛教分布 -->
+      <div class="two-col">
+        <section class="card" style="margin-bottom:0;">
+          <h2 class="card-title">🩺 家長勾選問題排行</h2>
+          <div id="issues-chart" class="hbar-list"></div>
+          <div id="status-mix" style="margin-top:12px;padding-top:10px;border-top:1px dashed #e2e8f0;font-size:0.85rem;color:#475569;"></div>
+        </section>
+
+        <section class="card" style="margin-bottom:0;">
+          <h2 class="card-title">🏷️ 診間標籤 ＆ 推薦文章 Top 10</h2>
+          <div id="tags-summary" style="margin-bottom:12px;font-size:0.86rem;color:#334155;"></div>
+          <div id="articles-chart" class="hbar-list"></div>
+        </section>
+      </div>
+
+      <!-- 長時 / 高等待明細 -->
+      <section class="card">
+        <h2 class="card-title">⏱ 長時／高等待個案拆解（Top 20，依總停留排序，無姓名個資）</h2>
+        <div class="table-wrap">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>報到</th>
+                <th>診別</th>
+                <th>看診號</th>
+                <th>類型</th>
+                <th>標籤</th>
+                <th class="num">等待(分)</th>
+                <th class="num">看診(分)</th>
+                <th class="num">測驗(分)</th>
+                <th class="num">總停留(分)</th>
+              </tr>
+            </thead>
+            <tbody id="long-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./assets/config.js?v=13"></script>
+  <script src="./assets/analytics.js?v=1"></script>
+</body>
+</html>

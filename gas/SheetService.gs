@@ -134,6 +134,57 @@ function buildRecordsList_(sheet, filterDate) {
   return records;
 }
 
+function getAnalyticsRecords_(sheet, startDate, endDate) {
+  const rows = sheet.getDataRange().getValues();
+  const records = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const rowDate = formatCellDate_(r[COL.DATE - 1]);
+    if (!rowDate) continue;
+    if (startDate && rowDate < startDate) continue;
+    if (endDate && rowDate > endDate) continue;
+
+    const rowTime = formatCellTime_(r[COL.SUBMIT_TIME - 1]);
+    const issuesArr = String(r[COL.ISSUES - 1] || "")
+      .split("；")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const doctorTagsArr = String(r[COL.DOCTOR_TAGS - 1] || "")
+      .split(/[,，、]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const timing = parseTiming_(r[COL.TIMING_JSON - 1], rowDate, rowTime);
+
+    records.push({
+      date: rowDate,
+      timestamp: rowTime,
+      status: String(r[COL.STATUS - 1] || "待看診"),
+      visitType: String(r[COL.VISIT_TYPE - 1] || "複診"),
+      visitNo: String(r[COL.VISIT_NO - 1] || ""),
+      q1: String(r[COL.Q1 - 1] || ""),
+      q2: String(r[COL.Q2 - 1] || ""),
+      recentStatus: String(r[COL.RECENT_STATUS - 1] || ""),
+      issues: issuesArr,
+      selfHarm: issuesArr.indexOf("傷害自己") !== -1,
+      hasCert: Boolean(String(r[COL.CERT_DETAIL - 1] || "").trim()),
+      recommendedTitles: String(r[COL.REC_TITLES - 1] || "")
+        .split("；")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      waitMinutes: r[COL.WAIT_MIN - 1] === "" ? null : Number(r[COL.WAIT_MIN - 1]),
+      consultMinutes:
+        r[COL.CONSULT_MIN - 1] === "" ? null : Number(r[COL.CONSULT_MIN - 1]),
+      pauseMinutes:
+        r[COL.PAUSE_MIN - 1] === "" ? null : Number(r[COL.PAUSE_MIN - 1]),
+      totalMinutes:
+        r[COL.TOTAL_MIN - 1] === "" ? null : Number(r[COL.TOTAL_MIN - 1]),
+      doctorTags: doctorTagsArr,
+      lang: timing.lang || "zh",
+    });
+  }
+  return records;
+}
+
 function getRecordsResponse_(requestedDate) {
   const clinicOpen = isClinicOpen_();
   const firstVisitMode = getFirstVisitMode_();

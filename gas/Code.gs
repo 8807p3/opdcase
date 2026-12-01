@@ -129,6 +129,21 @@ function doPost(e) {
       return getRecordsResponse_(payload.date);
     }
 
+    if (payload.action === "getAnalytics") {
+      const authErr = requireDoctorAuth_(payload.pin);
+      if (authErr) return authErr;
+      const sheet = getOrCreateSheet_();
+      const startDate = String(payload.startDate || "").trim();
+      const endDate = String(payload.endDate || "").trim();
+      const records = getAnalyticsRecords_(sheet, startDate, endDate);
+      return jsonResponse_({
+        ok: true,
+        startDate: startDate,
+        endDate: endDate,
+        records: records,
+      });
+    }
+
     if (payload.action === "setClinicOpen") {
       const authErr = requireDoctorAuth_(payload.pin);
       if (authErr) return authErr;
