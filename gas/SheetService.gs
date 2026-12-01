@@ -307,6 +307,18 @@ function applyTransition_(sheet, rows, rowIdx0, targetStatus, nowMs, autoFinishO
   writeRowCells_(sheet, rowIdx0 + 1, updates);
 }
 
+function getFollowUpContext_(sheet, targetId) {
+  const rows = sheet.getDataRange().getValues();
+  const idx = findRowIndexById_(rows, targetId);
+  if (idx === -1) return { issues: "", otherDetail: "", therapyNote: "" };
+  const r = rows[idx];
+  return {
+    issues: String(r[COL.ISSUES - 1] || "").trim(),
+    otherDetail: String(r[COL.OTHER_DETAIL - 1] || "").trim(),
+    therapyNote: String(r[COL.THERAPY_NOTE - 1] || "").trim(),
+  };
+}
+
 function updateRowOnFollowUp_(sheet, targetId, noteText, newTherapyNote, newTitles) {
   const rows = sheet.getDataRange().getValues();
   const idx = findRowIndexById_(rows, targetId);
@@ -314,9 +326,7 @@ function updateRowOnFollowUp_(sheet, targetId, noteText, newTherapyNote, newTitl
 
   if (noteText) {
     const existing = String(rows[idx][COL.OTHER_DETAIL - 1] || "").trim();
-    const updated = existing
-      ? `${existing}\n[對話補充] ${noteText}`
-      : `[對話補充] ${noteText}`;
+    const updated = existing ? `${existing}\n${noteText}` : noteText;
     sheet.getRange(idx + 1, COL.OTHER_DETAIL).setValue(updated);
   }
   if (newTherapyNote) {

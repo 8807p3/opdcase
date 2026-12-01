@@ -404,15 +404,21 @@ function generateBlogGuide_(questionText, candidates, lang) {
   };
 }
 
-function handleFollowUpChat_(message, history, candidates, lang) {
+function handleFollowUpChat_(
+  message,
+  history,
+  candidates,
+  lang,
+  existingContext
+) {
   const isVi = lang === "vi";
   if (!message) {
     return {
       reply: isVi
         ? "Đã ghi nhận thông tin bổ sung cho bác sĩ. Khi vào khám bác sĩ sẽ trao đổi trực tiếp với bạn."
         : "已幫您把這段補充記錄下來，等一下進診間時醫師會親自為您說明與討論。",
+      clinicalNote: "",
       therapyNote: "",
-      translatedMessage: "",
       selectedUrls: [],
     };
   }
@@ -430,23 +436,35 @@ function handleFollowUpChat_(message, history, candidates, lang) {
     .map((h) => `${h.role === "user" ? "家長" : "小幫手"}：${h.text}`)
     .join("\n");
 
+  const ctx = existingContext || {};
+  const existingParts = [];
+  if (ctx.issues) existingParts.push(`初始勾選問題：${ctx.issues}`);
+  if (ctx.otherDetail) existingParts.push(`先前補充紀錄：\n${ctx.otherDetail}`);
+  if (ctx.therapyNote) {
+    existingParts.push(`目前已有心理治療紀錄草稿：\n${ctx.therapyNote}`);
+  }
+  const existingBlock = existingParts.join("\n\n");
+
   const prompt = [
     "你是兒童青少年精神科門診的候診小幫手，正在與候診中的家長對話。",
     isVi
-      ? "【語言要求】家長使用越南語（Tiếng Việt），reply 請用自然溫暖的「越南語」回覆；therapyNote 與 translatedMessage 必須使用「繁體中文」給醫師看。"
+      ? "【語言要求】家長使用越南語（Tiếng Việt），reply 請用自然溫暖的「越南語」回覆；therapyNote 與 clinicalNote 必須使用「繁體中文」給醫師看。"
       : "【語言要求】請使用繁體中文回覆。",
     "家長可能有兩種情況：",
-    "A. 回答你剛才的釐清追問（補充孩子狀況的細節）→ 請溫暖簡短地確認已記錄給醫師，若仍有重要脈絡（如頻率、情境）未清楚可再補問最多 1 題。",
+    "A. 回答你剛才的釐清追問（補充孩子狀況的細節）→ 請溫暖簡短地確認已記錄給醫師；若先前對話尚未追問過且仍有重要脈絡（如頻率、情境）未清楚，可再補問最多 1 題，否則請直接收尾勿再反問。",
     "B. 看完文章後有好奇的延伸問題 → 請『嚴格只根據下方提供的部落格文章』回答（120～220 字）；若文章沒有涵蓋或涉及個別調藥/診斷，絕對不可自行編造，請誠實告知需等進診間由醫師親自依孩子個別狀況評估解答。",
     "",
+    "另外（clinicalNote 診間紀錄摘要規則，極重要）：",
+    "- 請對照【先前對話】與【家長最新訊息】，將家長這次補充或提問的重點整理成一句「不看對話也能直接看懂」的繁體中文臨床摘要（約 10～40 字），補齊主詞與脈絡。例如：「話變多為逐漸出現，合併較難入睡」、「否認情緒過度高亢或整晚不睡」、「詢問藥物是否可自行停藥」。",
+    "- 若【個案先前問卷與既有紀錄】已提及同一主題，請只補寫「新增的事實細節」即可（例如：「該拖延情況約持續兩週」），避免重複前面已經記錄過的主詞。",
+    "- 若家長最新訊息僅為禮貌回應、確認語或無實質臨床新資訊（例如：「好」、「好的」、「謝謝」、「了解」、「沒問題」、「OK」），clinicalNote 必須留空字串 \"\"。",
+    "",
     "另外（therapyNote 病歷草稿規則）：",
-    "- 若本輪有從下方文章中挑選並附上連結（selectedUrls 非空），請同時在 therapyNote 產出一段更新後的「支持性／再教育性心理治療紀錄」（繁體中文）。",
+    "- 若本輪有從下方文章中挑選並附上連結（selectedUrls 非空），請整合【個案先前問卷與既有紀錄】及本輪對話／新文章重點，在 therapyNote 產出一份更新後的完整「支持性／再教育性心理治療紀錄」（繁體中文），切勿遺失原有主訴脈絡。",
     getTherapyNoteRules_("Supportive Psychotherapy（或 Re-educative Psychotherapy）"),
     "- 若本輪沒有附上新文章（selectedUrls 為空），therapyNote 請留空字串 \"\"。",
-    isVi
-      ? "- 若家長最新訊息為越南語，請在 translatedMessage 提供精確的繁體中文翻譯；否則留空字串。"
-      : "- translatedMessage 請留空字串。",
     "",
+    existingBlock ? `【個案先前問卷與既有紀錄】\n${existingBlock}\n` : "",
     historyBlock ? `【先前對話】\n${historyBlock}\n` : "",
     `【家長最新訊息】\n${message}\n`,
     articlesBlock ? `【可參考的《314風神學院》文章】\n${articlesBlock}` : "",
@@ -458,34 +476,38 @@ function handleFollowUpChat_(message, history, candidates, lang) {
       type: "OBJECT",
       properties: {
         reply: { type: "STRING" },
+        clinicalNote: { type: "STRING" },
         therapyNote: { type: "STRING" },
-        translatedMessage: { type: "STRING" },
         selectedUrls: {
           type: "ARRAY",
           items: { type: "STRING" },
         },
       },
-      required: ["reply", "therapyNote", "translatedMessage", "selectedUrls"],
+      required: ["reply", "clinicalNote", "therapyNote", "selectedUrls"],
     },
     0.25,
     "對話追問"
   );
 
   if (!parsed) {
+    const isTrivial =
+      /^(好|好的|好喔|謝謝|感謝|了解|知道了|沒問題|ok|okay)[！!。.\s]*$/i.test(
+        message
+      );
     return {
       reply: isVi
         ? "Đã ghi nhận thông tin bổ sung! Bác sĩ sẽ trao đổi trực tiếp với bạn khi vào khám."
         : "收到您的補充！我已經幫您記錄下來，等一下進診間時醫師會親自為您說明。",
+      clinicalNote: isTrivial ? "" : message,
       therapyNote: "",
-      translatedMessage: "",
       selectedUrls: [],
     };
   }
 
   return {
     reply: String(parsed.reply || "").trim(),
+    clinicalNote: String(parsed.clinicalNote || "").trim(),
     therapyNote: formatTherapyNote_(parsed.therapyNote),
-    translatedMessage: String(parsed.translatedMessage || "").trim(),
     selectedUrls: Array.isArray(parsed.selectedUrls)
       ? parsed.selectedUrls
       : [],

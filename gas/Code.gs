@@ -314,11 +314,15 @@ function doPost(e) {
       const message = String(payload.message || "").trim();
       const lang = String(payload.lang || "zh");
       const candidates = payload.candidates || [];
+      const existingContext = targetId
+        ? getFollowUpContext_(getOrCreateSheet_(), targetId)
+        : null;
       const chatRes = handleFollowUpChat_(
         message,
         payload.history || [],
         candidates,
-        lang
+        lang,
+        existingContext
       );
       const hasNewArticles =
         chatRes.selectedUrls && chatRes.selectedUrls.length > 0;
@@ -327,10 +331,7 @@ function doPost(e) {
             .filter((c) => chatRes.selectedUrls.indexOf(c.url) !== -1)
             .map((c) => c.title)
         : [];
-      const noteForDoctor =
-        lang === "vi" && chatRes.translatedMessage
-          ? `${message}（翻譯：${chatRes.translatedMessage}）`
-          : message;
+      const noteForDoctor = chatRes.clinicalNote || "";
       withSheetLock_(() => {
         const sheet = getOrCreateSheet_();
         updateRowOnFollowUp_(

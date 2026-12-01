@@ -86,3 +86,32 @@
 4. **流程確認**
    - 確認護理／助理直接對「純拿藥」個案點選 `已看診` 時，`Code.gs` 僅結算該筆個案時間，不會中斷或影響診間正在 `看診中` 的醫師計時器。
    - GAS 部署更新至版本 `@24`，前端同步推送至 GitHub Pages（`5dfdaef`）。
+
+---
+
+## 2026-11-30｜`gpt-6-luna` 雙模型支援、GAS 模組拆檔、心理治療紀錄強化與看板視覺降噪
+
+### 完成項目
+1. **GAS 後端模組化拆檔**（`gas/Code.gs`、`gas/Config.gs`、`gas/SheetService.gs`、`gas/AiService.gs`）
+   - 將原單一龐大的 `Code.gs` 拆分為設定與欄位常數（`Config.gs`）、試算表讀寫與計時結算（`SheetService.gs`）、AI 呼叫與提示詞（`AiService.gs`）及 HTTP 路由主控（`Code.gs`），提升可維護性。
+2. **新增 OpenAI `gpt-6-luna` 模型支援**（`gas/AiService.gs`、`gas/Config.gs`）
+   - 支援在試算表 `Config` 分頁選擇 `gpt-6-luna`（單價 `$0.10 / $0.50`），實作 `callOpenAiSingle_()` 與 `toOpenAiSchema_()` 轉換 JSON Schema，`AI_THINKING=off` 自動對應為 `none`，若未設定 `OPENAI_API_KEY` 則自動降級備援至 `gemini-2.5-flash`。
+3. **強化健保心理治療病歷規範**（`gas/AiService.gs`）
+   - 抽離共用 `getTherapyNoteRules_()` 與 `formatTherapyNote_()`，嚴格要求站在「醫師診間心理治療介入」HIS 病歷視角撰寫，禁止引用任何閱讀材料（過濾「文章指出／文中提到／部落格」等字眼）且不虛構會談反應，格式固定為 `治療標題：...` + `相關內容記載：...`（60～120 字）。
+4. **醫師端診間看板視覺降噪**（`assets/doctor.js`、`assets/style.css`）
+   - 新增 `.btn-quiet` 低干擾按鈕樣式，將次要操作鈕與心理治療紀錄草稿的「切換／複製」鈕改為靜音樣式，並淡化未啟用的 `tag-chip` 標籤與 `.doctor-meta-box` 邊框，減少視覺雜訊（commit `186939b`）。
+5. **撰寫診間即時看板操作手冊**（`MANUAL.md`）
+   - 建立跟診護理人員與醫師看診雙視角操作手冊，涵蓋開診準備、現場標籤對照（`👉`、`⚡`、`🕊️`、`🌵`）、狀態接力與下診收尾流程。
+
+---
+
+## 2026-12-01｜對話臨床摘要整合（`clinicalNote`）、心理治療紀錄續接與 HIS 複製去標籤
+
+### 完成項目
+1. **追問對話臨床摘要整理與過濾**（`gas/AiService.gs`、`gas/Code.gs`、`gas/SheetService.gs`）
+   - `handleFollowUpChat_()` 以 `clinicalNote` 取代原 `translatedMessage`，對照先前對話自動補齊主詞整理為 10～40 字繁體中文臨床摘要（並避免重複前文已提過的主詞）；純禮貌／無新臨床資訊回覆（如「好」、「謝謝」）自動略過不寫入，並收斂追問輪數。
+   - 移除寫入 `其他狀況補充` 時的 `[對話補充] ` 系統前綴。
+2. **對話挑出新文章時整合既有問卷脈絡重跑 `therapyNote`**（`gas/SheetService.gs`、`gas/Code.gs`、`gas/AiService.gs`）
+   - 新增 `getFollowUpContext_()`，於 `action === "chat"` 呼 AI 前讀取個案初始勾選問題、先前補充紀錄與既有 `therapyNote`（不佔用寫入鎖），確保對話中跳出新文章重寫治療紀錄時不遺失初始主訴。
+3. **醫師端 HIS 病歷複製清理**（`assets/doctor.js`）
+   - 複製病歷摘要時自動濾除舊資料可能殘留的 `[對話補充]`／`[補充]` 前綴，並以 GAS 部署更新至版本 **`@30`**。

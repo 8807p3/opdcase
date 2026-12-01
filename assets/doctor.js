@@ -548,7 +548,11 @@
     }
 
     if (r.otherDetail) {
-      parts.push(r.otherDetail.replace(/\s*\n+\s*/g, "；").trim());
+      const cleanedDetail = r.otherDetail
+        .replace(/\[(?:對話)?補充\]\s*/g, "")
+        .replace(/\s*\n+\s*/g, "；")
+        .trim();
+      if (cleanedDetail) parts.push(cleanedDetail);
     }
     if (r.certDetail) {
       parts.push(`評估／診斷證明：${r.certDetail}`);
