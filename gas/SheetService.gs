@@ -1,3 +1,10 @@
+function formatCellDate_(val) {
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, "Asia/Taipei", "yyyy-MM-dd");
+  }
+  return String(val || "").trim();
+}
+
 function formatCellTime_(val) {
   if (val instanceof Date) {
     return Utilities.formatDate(val, "Asia/Taipei", "HH:mm:ss");
@@ -60,10 +67,7 @@ function buildRecordsList_(sheet, filterDate) {
   const records = [];
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
-    const rowDate =
-      r[COL.DATE - 1] instanceof Date
-        ? Utilities.formatDate(r[COL.DATE - 1], "Asia/Taipei", "yyyy-MM-dd")
-        : String(r[COL.DATE - 1] || "");
+    const rowDate = formatCellDate_(r[COL.DATE - 1]);
 
     if (filterDate !== "all" && rowDate !== filterDate) {
       continue;
