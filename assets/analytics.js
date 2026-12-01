@@ -420,7 +420,7 @@
     pinInput.focus();
   }
 
-  async function fetchAnalytics(pin) {
+  async function fetchAnalytics(pin, isSilentAuto = false) {
     const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
     if (!gasUrl) {
       pinGate.classList.add("hidden");
@@ -432,6 +432,11 @@
       return;
     }
 
+    if (!isSilentAuto && pinGate && !pinGate.classList.contains("hidden")) {
+      pinBtn.disabled = true;
+      pinBtn.textContent = "驗證中…";
+      pinError.classList.add("hidden");
+    }
     refreshBtn.disabled = true;
     refreshBtn.textContent = "載入中…";
     try {
@@ -446,26 +451,36 @@
         }),
       });
       const json = await resp.json();
-      if (json.code === "UNAUTHORIZED") {
-        sessionStorage.removeItem(PIN_STORAGE_KEY);
+      if (json.unauthorized) {
+        try {
+          sessionStorage.removeItem(PIN_STORAGE_KEY);
+        } catch (e) {}
         currentPin = "";
-        showPinGate("密碼錯誤，請重新輸入。");
+        showPinGate(isSilentAuto ? "" : json.error || "密碼不正確，請重新輸入。");
         return;
       }
       if (!json.ok) {
         throw new Error(json.error || "讀取失敗");
       }
       currentPin = pin;
-      if (pin) sessionStorage.setItem(PIN_STORAGE_KEY, pin);
+      try {
+        if (pin) sessionStorage.setItem(PIN_STORAGE_KEY, pin);
+      } catch (e) {}
       pinGate.classList.add("hidden");
       analyticsMain.classList.remove("hidden");
       analyticsNotice.classList.add("hidden");
       rawRecords = json.records || [];
       renderAll();
     } catch (err) {
-      analyticsNotice.textContent = `載入失敗：${err.message || err}`;
-      analyticsNotice.classList.remove("hidden");
+      if (analyticsMain.classList.contains("hidden")) {
+        showPinGate(`連線失敗：${err.message || err}`);
+      } else {
+        analyticsNotice.textContent = `載入失敗：${err.message || err}`;
+        analyticsNotice.classList.remove("hidden");
+      }
     } finally {
+      pinBtn.disabled = false;
+      pinBtn.textContent = "進入分析頁";
       refreshBtn.disabled = false;
       refreshBtn.textContent = "↻ 重新載入";
     }
@@ -500,10 +515,13 @@
   });
 
   setRangePreset("7d");
-  const savedPin = sessionStorage.getItem(PIN_STORAGE_KEY) || "";
+  let savedPin = "";
+  try {
+    savedPin = sessionStorage.getItem(PIN_STORAGE_KEY) || "";
+  } catch (e) {}
   if (savedPin) {
-    fetchAnalytics(savedPin);
+    fetchAnalytics(savedPin, true);
   } else {
-    fetchAnalytics("");
+    showPinGate("");
   }
 })();
