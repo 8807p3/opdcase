@@ -526,6 +526,18 @@
     return q2 ? `假日服藥：${q2}` : "";
   }
 
+  function getRocDateStr(dateStr) {
+    const m = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+      return `${Number(m[1]) - 1911}${m[2]}${m[3]}`;
+    }
+    const now = new Date();
+    const rocY = now.getFullYear() - 1911;
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    return `${rocY}${mm}${dd}`;
+  }
+
   function formatChartSummary(r) {
     const parts = [];
     if (r.parent) parts.push(`${r.parent}陪同`);
@@ -560,7 +572,8 @@
     if (r.certDetail) {
       parts.push(`評估／診斷證明：${r.certDetail}`);
     }
-    return parts.join(", ");
+    const rocDate = getRocDateStr(r.date);
+    return parts.length ? `${rocDate} ${parts.join(", ")}` : rocDate;
   }
 
   function parseDualTherapyNote(raw) {
@@ -1102,7 +1115,9 @@
               isDoctor &&
               r.recommendedTitles &&
               r.recommendedTitles.length > 0
-                ? `<div style="color:#64748b;font-size:0.84rem;margin-top:4px;">已推薦文章：${r.recommendedTitles
+                ? `<div style="color:#64748b;font-size:0.84rem;margin-top:4px;">${escapeHtml(
+                    getRocDateStr(r.date)
+                  )}-已推薦衛教文章：${r.recommendedTitles
                     .map(escapeHtml)
                     .join(" ／ ")}</div>`
                 : ""
