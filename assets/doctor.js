@@ -871,6 +871,13 @@
     const filtered = currentRecords.filter((r) => {
       if (filter === "all") return true;
       if (filter === "active") return r.status !== "已看診";
+      if (filter === "med_only") {
+        const isFirst = String(r.visitType || "").startsWith("初診");
+        const q1Str = String(r.q1 || "");
+        const isMedOnly =
+          !isFirst && (q1Str.includes("拿藥") || q1Str.includes("領藥"));
+        return r.status !== "已看診" && isMedOnly;
+      }
       return r.status === filter;
     });
     const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
