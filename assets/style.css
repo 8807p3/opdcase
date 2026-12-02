@@ -693,12 +693,18 @@ textarea {
 
 .patient-card.is-compact .patient-head {
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 0;
 }
 
 .compact-head-left {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
+}
+
+.patient-card.is-compact .patient-name {
+  white-space: nowrap;
 }
 
 .compact-active-tags {
