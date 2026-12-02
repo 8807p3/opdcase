@@ -343,8 +343,8 @@ function generateBlogGuide_(questionText, candidates, lang) {
   const prompt = [
     "你是兒童青少年精神科門診的衛教導讀編輯，正在協助候診的家長閱讀林醫師部落格《314風神學院》的文章。",
     isVi
-      ? "【語言要求】家長使用越南語（Tiếng Việt），請將 summary 與 followUpQuestion 全部用自然溫暖的「越南語」撰寫；但 therapyNote 與 translatedOtherDetail 必須使用「繁體中文」給醫師看。"
-      : "【語言要求】家長使用繁體中文，summary、followUpQuestion 與 therapyNote 皆使用繁體中文。",
+      ? "【語言要求】家長使用越南語（Tiếng Việt），請將 summary 與 followUpQuestion 全部用自然溫暖的「越南語」撰寫；但 supportiveNote、reEducativeNote 與 translatedOtherDetail 必須使用「繁體中文」給醫師看。"
+      : "【語言要求】家長使用繁體中文，summary、followUpQuestion、supportiveNote 與 reEducativeNote 皆使用繁體中文。",
     "請根據「家長的問題與狀況」以及「候選文章內容」，嚴格遵守以下規則：",
     "1. 先判斷候選文章是否真的能回答家長的問題。若只是擦邊球、不相關，或家長問的是高度個別化的調藥/劑量問題，請將 suitable 設為 false，不要硬塞文章。",
     isVi
@@ -352,8 +352,8 @@ function generateBlogGuide_(questionText, candidates, lang) {
       : "2. 若 suitable 為 true，請『只根據提供的文章內容』撰寫一段 200～300 字的繁體中文導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「更多資訊請點選下面連結：」",
     "3. selectedUrls 請填入最相關的 1～2 篇文章連結（必須完全符合上方提供的連結）。",
     "4. 如果家長的問題寫得比較籠統（例如「最近不太好」、「老師說偷東西」、「情緒不好」），或沒有適合的文章，請在 followUpQuestion 提出 1～2 個簡短、好回答的事實釐清問題（例如發生頻率、持續多久、誘發情境），幫醫師先收集脈絡；若問題已很明確且有適合文章，followUpQuestion 可留空字串。",
-    "5. 請在 therapyNote 產生一段符合台灣精神科門診病歷記載規範的「支持性／再教育性心理治療紀錄草稿」（必須用繁體中文），",
-    getTherapyNoteRules_("Supportive Psychotherapy（或 Re-educative Psychotherapy）"),
+    "5. 請同時在 supportiveNote 與 reEducativeNote 各自產生一段符合台灣精神科門診病歷記載規範的心理治療紀錄草稿（必須用繁體中文），",
+    getDualTherapyNoteRules_(),
     isVi
       ? "6. 若家長的問題中含有越南語文字，請在 translatedOtherDetail 提供精確的繁體中文翻譯；若無則留空字串。"
       : "6. translatedOtherDetail 請留空字串。",
@@ -371,7 +371,8 @@ function generateBlogGuide_(questionText, candidates, lang) {
         suitable: { type: "BOOLEAN" },
         summary: { type: "STRING" },
         followUpQuestion: { type: "STRING" },
-        therapyNote: { type: "STRING" },
+        supportiveNote: { type: "STRING" },
+        reEducativeNote: { type: "STRING" },
         translatedOtherDetail: { type: "STRING" },
         selectedUrls: {
           type: "ARRAY",
@@ -382,7 +383,8 @@ function generateBlogGuide_(questionText, candidates, lang) {
         "suitable",
         "summary",
         "followUpQuestion",
-        "therapyNote",
+        "supportiveNote",
+        "reEducativeNote",
         "translatedOtherDetail",
         "selectedUrls",
       ],
@@ -396,7 +398,10 @@ function generateBlogGuide_(questionText, candidates, lang) {
     suitable: Boolean(parsed.suitable),
     summary: String(parsed.summary || "").trim(),
     followUpQuestion: String(parsed.followUpQuestion || "").trim(),
-    therapyNote: formatTherapyNote_(parsed.therapyNote),
+    therapyNote: combineTherapyNotes_(
+      parsed.supportiveNote,
+      parsed.reEducativeNote
+    ),
     translatedOtherDetail: String(parsed.translatedOtherDetail || "").trim(),
     selectedUrls: Array.isArray(parsed.selectedUrls)
       ? parsed.selectedUrls
@@ -448,7 +453,7 @@ function handleFollowUpChat_(
   const prompt = [
     "你是兒童青少年精神科門診的候診小幫手，正在與候診中的家長對話。",
     isVi
-      ? "【語言要求】家長使用越南語（Tiếng Việt），reply 請用自然溫暖的「越南語」回覆；therapyNote 與 clinicalNote 必須使用「繁體中文」給醫師看。"
+      ? "【語言要求】家長使用越南語（Tiếng Việt），reply 請用自然溫暖的「越南語」回覆；supportiveNote、reEducativeNote 與 clinicalNote 必須使用「繁體中文」給醫師看。"
       : "【語言要求】請使用繁體中文回覆。",
     "家長可能有兩種情況：",
     "A. 回答你剛才的釐清追問（補充孩子狀況的細節）→ 請溫暖簡短地確認已記錄給醫師；若先前對話尚未追問過且仍有重要脈絡（如頻率、情境）未清楚，可再補問最多 1 題，否則請直接收尾勿再反問。",
@@ -459,10 +464,10 @@ function handleFollowUpChat_(
     "- 若【個案先前問卷與既有紀錄】已提及同一主題，請只補寫「新增的事實細節」即可（例如：「該拖延情況約持續兩週」），避免重複前面已經記錄過的主詞。",
     "- 若家長最新訊息僅為禮貌回應、確認語或無實質臨床新資訊（例如：「好」、「好的」、「謝謝」、「了解」、「沒問題」、「OK」），clinicalNote 必須留空字串 \"\"。",
     "",
-    "另外（therapyNote 病歷草稿規則）：",
-    "- 若本輪有從下方文章中挑選並附上連結（selectedUrls 非空），請整合【個案先前問卷與既有紀錄】及本輪對話／新文章重點，在 therapyNote 產出一份更新後的完整「支持性／再教育性心理治療紀錄」（繁體中文），切勿遺失原有主訴脈絡。",
-    getTherapyNoteRules_("Supportive Psychotherapy（或 Re-educative Psychotherapy）"),
-    "- 若本輪沒有附上新文章（selectedUrls 為空），therapyNote 請留空字串 \"\"。",
+    "另外（supportiveNote 與 reEducativeNote 病歷草稿規則）：",
+    "- 若本輪有從下方文章中挑選並附上連結（selectedUrls 非空），請整合【個案先前問卷與既有紀錄】及本輪對話／新文章重點，同時在 supportiveNote 與 reEducativeNote 各自產出一份更新後的完整心理治療紀錄（繁體中文），切勿遺失原有主訴脈絡。",
+    getDualTherapyNoteRules_(),
+    "- 若本輪沒有附上新文章（selectedUrls 為空），supportiveNote 與 reEducativeNote 請皆留空字串 \"\"。",
     "",
     existingBlock ? `【個案先前問卷與既有紀錄】\n${existingBlock}\n` : "",
     historyBlock ? `【先前對話】\n${historyBlock}\n` : "",
@@ -477,13 +482,20 @@ function handleFollowUpChat_(
       properties: {
         reply: { type: "STRING" },
         clinicalNote: { type: "STRING" },
-        therapyNote: { type: "STRING" },
+        supportiveNote: { type: "STRING" },
+        reEducativeNote: { type: "STRING" },
         selectedUrls: {
           type: "ARRAY",
           items: { type: "STRING" },
         },
       },
-      required: ["reply", "clinicalNote", "therapyNote", "selectedUrls"],
+      required: [
+        "reply",
+        "clinicalNote",
+        "supportiveNote",
+        "reEducativeNote",
+        "selectedUrls",
+      ],
     },
     0.25,
     "對話追問"
@@ -507,24 +519,53 @@ function handleFollowUpChat_(
   return {
     reply: String(parsed.reply || "").trim(),
     clinicalNote: String(parsed.clinicalNote || "").trim(),
-    therapyNote: formatTherapyNote_(parsed.therapyNote),
+    therapyNote: combineTherapyNotes_(
+      parsed.supportiveNote,
+      parsed.reEducativeNote
+    ),
     selectedUrls: Array.isArray(parsed.selectedUrls)
       ? parsed.selectedUrls
       : [],
   };
 }
 
-function getTherapyNoteRules_(typeLabel) {
+function getTherapyNoteCoreRules_() {
   return [
-    "【心理治療病歷撰寫規範（極重要）】",
     "- 視角：完全站在「醫師於診間進行心理治療介入」的 HIS 病歷視角撰寫，將臨床觀念直接轉化為心理治療技術用語（如：情緒承接與同理、認知再架構、行為因應策略訓練、親師協作與作息結構化引導、病識感建立）。",
     "- 嚴禁引用任何閱讀材料！絕對不可出現「衛教」、「文章」、「文中」、「看文章」、「部落格」、「資料指出」、「資料顯示」、「網站」、「連結」等字眼（健保審查會將衛教視為一般診察而不予給付）。",
     "- 嚴禁虛構尚未發生的診間對話或個案反應，只依據家長已知主訴與臨床治療切入點撰寫。",
     "- 寫法對比：不可寫「文章指出返校宜由家長與學校合作」；應改寫為「引導家長採漸進式作息調整與視覺化日程建立可預期感，並討論親師與輔導室協作原則」。",
+  ];
+}
+
+function getTherapyNoteRules_(typeLabel) {
+  return [
+    "【心理治療病歷撰寫規範（極重要）】",
+    ...getTherapyNoteCoreRules_(),
     "- 格式嚴格為：",
     `治療標題：${typeLabel} - <具體主題>`,
     "相關內容記載：<約 60～120 字>",
   ].join("\n");
+}
+
+function getDualTherapyNoteRules_() {
+  return [
+    "【心理治療病歷撰寫規範（極重要，需同時產出 Supportive 與 Re-educative 兩份草稿）】",
+    ...getTherapyNoteCoreRules_(),
+    "- supportiveNote（支持性心理治療）重點：情緒承接與同理、減輕症狀與教養壓力負荷、維繫治療聯盟與疾病適應支持。格式嚴格為：",
+    "治療標題：Supportive Psychotherapy - <具體主題>",
+    "相關內容記載：<約 60～120 字>",
+    "- reEducativeNote（再教育性心理治療）重點：病識感建立、認知再架構、具體行為修正與環境／執行功能適應技巧引導。格式嚴格為：",
+    "治療標題：Re-educative Psychotherapy - <具體主題>",
+    "相關內容記載：<約 60～120 字>",
+  ].join("\n");
+}
+
+function combineTherapyNotes_(supportiveRaw, reEducativeRaw) {
+  const s = formatTherapyNote_(supportiveRaw);
+  const r = formatTherapyNote_(reEducativeRaw);
+  if (s && r) return `${s}\n\n---\n\n${r}`;
+  return s || r || "";
 }
 
 function formatTherapyNote_(text) {

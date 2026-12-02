@@ -417,6 +417,7 @@ textarea {
   margin-bottom: 12px;
   border: 1.5px solid #e2e8f0;
   box-shadow: var(--shadow);
+  scroll-margin-top: 16px;
 }
 
 .patient-card.is-danger {

@@ -563,6 +563,23 @@
     return parts.join(", ");
   }
 
+  function parseDualTherapyNote(raw) {
+    const text = String(raw || "").trim();
+    if (!text) return null;
+    const parts = text
+      .split(/\n\s*---\s*\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length >= 2) {
+      const supportive =
+        parts.find((p) => /^治療標題：Supportive\b/i.test(p)) || parts[0];
+      const reEducative =
+        parts.find((p) => /^治療標題：Re-educative\b/i.test(p)) || parts[1];
+      return { isDual: true, supportive, reEducative };
+    }
+    return { isDual: false, single: text };
+  }
+
   async function copyWithFeedback(btn, text, defaultLabel, fallbackPrompt) {
     try {
       await navigator.clipboard.writeText(text);
@@ -773,6 +790,15 @@
     renderStats();
     renderRecords();
 
+    if (targetStatus === "看診中") {
+      const cardEl = Array.from(
+        recordsList.querySelectorAll(".patient-card")
+      ).find((el) => el.dataset.cardId === String(id));
+      if (cardEl) {
+        cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
     if (!gasUrl) return;
 
     try {
@@ -904,9 +930,34 @@
         const therapyBoxHtml =
           isDoctor && r.therapyNote
             ? (() => {
+                const parsedNote = parseDualTherapyNote(r.therapyNote);
+                if (!parsedNote) return "";
+                if (parsedNote.isDual) {
+                  const renderSubNote = (kind, label, content) => `
+                    <div style="padding:6px 10px;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px;">
+                        <span style="font-size:0.78rem;font-weight:700;color:#16535a;">${label}</span>
+                        <button type="button" class="btn btn-quiet btn-sm copy-note-btn" data-note-id="${escapeHtml(
+                          r.id
+                        )}" data-note-kind="${kind}" data-default-label="複製 ${label}" style="padding:2px 8px;font-size:0.78rem;">複製 ${label}</button>
+                      </div>
+                      <div style="white-space:pre-line;font-size:0.86rem;color:#334155;line-height:1.5;">${escapeHtml(
+                        content
+                      )}</div>
+                    </div>`;
+                  return `<div style="margin-top:8px;padding:8px 12px;background:#f8fafc;border-left:3px solid #1f6f78;border-radius:6px;">
+                    <div style="margin-bottom:6px;">
+                      <strong style="color:#16535a;font-size:0.86rem;">🧠 心理治療紀錄草稿（雙軌）</strong>
+                    </div>
+                    <div style="display:grid;gap:8px;">
+                      ${renderSubNote("supportive", "Supportive", parsedNote.supportive)}
+                      ${renderSubNote("reEducative", "Re-educative", parsedNote.reEducative)}
+                    </div>
+                  </div>`;
+                }
                 const isCurrentlySupportive =
-                  /Supportive\s+Psychotherapy/i.test(r.therapyNote) &&
-                  !/Re-educative/i.test(r.therapyNote.split("\n")[0] || "");
+                  /Supportive\s+Psychotherapy/i.test(parsedNote.single) &&
+                  !/Re-educative/i.test(parsedNote.single.split("\n")[0] || "");
                 const nextType = isCurrentlySupportive
                   ? "Re-educative"
                   : "Supportive";
@@ -922,11 +973,11 @@
                 }>${isRewriting ? "轉換中…" : `切換為 ${nextType}`}</button>
                       <button type="button" class="btn btn-quiet btn-sm copy-note-btn" data-note-id="${escapeHtml(
                         r.id
-                      )}" style="padding:2px 8px;font-size:0.78rem;">複製紀錄</button>
+                      )}" data-default-label="複製紀錄" style="padding:2px 8px;font-size:0.78rem;">複製紀錄</button>
                     </div>
                   </div>
                   <div style="white-space:pre-line;font-size:0.88rem;color:#334155;line-height:1.55;">${escapeHtml(
-                    r.therapyNote
+                    parsedNote.single
                   )}</div>
                 </div>`;
               })()
@@ -1246,10 +1297,19 @@
           (item) => item.id === btn.dataset.noteId
         );
         if (!rec || !rec.therapyNote) return;
+        const parsedNote = parseDualTherapyNote(rec.therapyNote);
+        if (!parsedNote) return;
+        const kind = btn.dataset.noteKind;
+        const textToCopy = parsedNote.isDual
+          ? kind === "reEducative"
+            ? parsedNote.reEducative
+            : parsedNote.supportive
+          : parsedNote.single;
+        const defaultLabel = btn.dataset.defaultLabel || "複製紀錄";
         copyWithFeedback(
           btn,
-          rec.therapyNote,
-          "複製紀錄",
+          textToCopy,
+          defaultLabel,
           "請手動複製心理治療紀錄："
         );
       });
