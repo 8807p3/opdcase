@@ -115,20 +115,24 @@
    - 新增 `getFollowUpContext_()`，於 `action === "chat"` 呼 AI 前讀取個案初始勾選問題、先前補充紀錄與既有 `therapyNote`（不佔用寫入鎖），確保對話中跳出新文章重寫治療紀錄時不遺失初始主訴。
 3. **醫師端 HIS 病歷複製清理**（`assets/doctor.js`）
    - 複製病歷摘要時自動濾除舊資料可能殘留的 `[對話補充]`／`[補充]` 前綴，並以 GAS 部署更新至版本 **`@30`**。
+4. **醫師／護理看板精簡收合與 0 秒樂觀切換**（`doctor.html`、`assets/doctor.js`、`assets/style.css`）
+   - 僅保留醫師端 `看診中` 卡片固定展開，其餘預設縮合為單行（保留已點亮標籤），滑鼠停住 150ms 或點擊空白處展開，15 秒輪詢不重置。
+   - 狀態切換與標籤點擊改為 0 秒樂觀即時更新（失敗自動回滾）。
+5. **獨立門診營運分析專頁**（`analytics.html`、`assets/analytics.js`、`gas/SheetService.gs`、`gas/Code.gs`）
+   - 新增 PIN 保護、去識別化的 `getAnalytics` 端點（GAS 部署至 **`@32`**），依報到時間自動切分早／午／夜診，提供效率 KPI（含每診看診人數）、時段分布、問題／標籤／文章排行、長時個案拆解與 CSV 匯出；修正 `Q1` 對應「拿藥」之分流統計。
 
 ---
 
-## 2026-12-02｜看診中卡片自動捲動、雙軌心理治療草稿（Supportive ＋ Re-educative）
+## 2026-12-02｜操作手冊拆版、雙軌心理治療草稿與看板效率優化
 
 ### 完成項目
-1. **看板「開始看診」自動捲動至卡片**（`assets/doctor.js`、`assets/style.css`）
-   - 於 `transitionStatus()` 切換狀態為 `看診中`（點擊 `▶ 開始看診`／`▶ 繼續看診`）並重新渲染後，自動呼叫 `scrollIntoView({ behavior: "smooth", block: "start" })` 平滑捲動至該張置頂卡片，醫師與護理視角皆適用。
-   - `.patient-card` 新增 `scroll-margin-top: 16px;`，避免捲動對齊時貼死視窗頂端。
-2. **一次生成 Supportive ＋ Re-educative 雙心理治療紀錄草稿**（`gas/AiService.gs`、`assets/doctor.js`）
-   - `generateAiGuidance_()` 與 `handleFollowUpChat_()` 改為同一次 AI 請求同步產出 `supportiveNote` 與 `reEducativeNote`，透過 `combineTherapyNotes_()` 以 `\n\n---\n\n` 合併存入既有 `心理治療紀錄草稿` 欄位（不更動試算表結構，舊資料完全相容）。
-   - 醫師端看板新增 `parseDualTherapyNote()` 解析雙軌草稿，於卡片並列顯示 **Supportive** 與 **Re-educative** 兩區並各自提供獨立 **`複製 Supportive`**／**`複製 Re-educative`** 按鈕；舊版單筆草稿則保留原 `切換為 ...` 與 `複製紀錄` 介面。
-
-### 待於另一台電腦完成之部署
-- 本機未安裝 `clasp`／`gh` 且尚未完成 `git push`，已於本機建立 commit（`230bfb1`）。請於常用電腦執行：
-  - `git push`（同步前端至 GitHub Pages）
-  - `cd gas; & "$env:APPDATA\npm\clasp.cmd" push -f; & "$env:APPDATA\npm\clasp.cmd" deploy -i AKfycbw6lYZ5FE2wI3M8dv4DIaop8LFl1ywR_f6vWzobddW9egXrM-dblZU4Qk8FKMbcxHxb`
+1. **操作手冊精簡拆版**（`MANUAL_NURSE.md`、`MANUAL.md`）
+   - 獨立出一頁式《跟診護理／助理 30 秒速查卡》（`MANUAL_NURSE.md`），同步更新 `MANUAL.md` 滑鼠展開操作與「純拿藥（已出單後結案）」說明。
+2. **看診中卡片自動捲動 ＆ 雙軌心理治療草稿**（`assets/doctor.js`、`assets/style.css`、`gas/AiService.gs`）
+   - 切換為 `看診中` 時平滑捲動置頂；同一次 AI 請求產出 `Supportive` ＋ `Re-educative` 雙草稿並提供獨立複製鈕，已完成 GAS 部署至 **`@33`**。
+3. **醫師複製釘選防收合 ＆ 民國年月日格式**（`doctor.html`、`assets/doctor.js`）
+   - 點擊 `複製`／`複製紀錄` 時自動釘選展開卡片（且滑鼠移出瀏覽器視窗不觸發 `mouseleave` 收合），方便切往 HIS 系統連續貼上。
+   - 主訴摘要與推薦文章皆加上看診民國年月日（`getRocDateStr()`，如 `1151202 ...` 與 `1151202-已推薦衛教文章：...`）。
+4. **快速找人、回診拿藥篩選與窄螢幕版面修正**（`doctor.html`、`assets/doctor.js`、`assets/style.css`）
+   - 工具列新增看診號／姓名即時搜尋框（與左側下拉等高、`Esc` 清空）及 **`僅顯示：回診拿藥（未結案）`** 篩選選項。
+   - 修正 `.patient-head` 窄螢幕下未換行導致看診號被擠成直排與空白過多的問題（`776a795`）。
