@@ -115,3 +115,20 @@
    - 新增 `getFollowUpContext_()`，於 `action === "chat"` 呼 AI 前讀取個案初始勾選問題、先前補充紀錄與既有 `therapyNote`（不佔用寫入鎖），確保對話中跳出新文章重寫治療紀錄時不遺失初始主訴。
 3. **醫師端 HIS 病歷複製清理**（`assets/doctor.js`）
    - 複製病歷摘要時自動濾除舊資料可能殘留的 `[對話補充]`／`[補充]` 前綴，並以 GAS 部署更新至版本 **`@30`**。
+
+---
+
+## 2026-12-02｜看診中卡片自動捲動、雙軌心理治療草稿（Supportive ＋ Re-educative）
+
+### 完成項目
+1. **看板「開始看診」自動捲動至卡片**（`assets/doctor.js`、`assets/style.css`）
+   - 於 `transitionStatus()` 切換狀態為 `看診中`（點擊 `▶ 開始看診`／`▶ 繼續看診`）並重新渲染後，自動呼叫 `scrollIntoView({ behavior: "smooth", block: "start" })` 平滑捲動至該張置頂卡片，醫師與護理視角皆適用。
+   - `.patient-card` 新增 `scroll-margin-top: 16px;`，避免捲動對齊時貼死視窗頂端。
+2. **一次生成 Supportive ＋ Re-educative 雙心理治療紀錄草稿**（`gas/AiService.gs`、`assets/doctor.js`）
+   - `generateAiGuidance_()` 與 `handleFollowUpChat_()` 改為同一次 AI 請求同步產出 `supportiveNote` 與 `reEducativeNote`，透過 `combineTherapyNotes_()` 以 `\n\n---\n\n` 合併存入既有 `心理治療紀錄草稿` 欄位（不更動試算表結構，舊資料完全相容）。
+   - 醫師端看板新增 `parseDualTherapyNote()` 解析雙軌草稿，於卡片並列顯示 **Supportive** 與 **Re-educative** 兩區並各自提供獨立 **`複製 Supportive`**／**`複製 Re-educative`** 按鈕；舊版單筆草稿則保留原 `切換為 ...` 與 `複製紀錄` 介面。
+
+### 待於另一台電腦完成之部署
+- 本機未安裝 `clasp`／`gh` 且尚未完成 `git push`，已於本機建立 commit（`230bfb1`）。請於常用電腦執行：
+  - `git push`（同步前端至 GitHub Pages）
+  - `cd gas; & "$env:APPDATA\npm\clasp.cmd" push -f; & "$env:APPDATA\npm\clasp.cmd" deploy -i AKfycbw6lYZ5FE2wI3M8dv4DIaop8LFl1ywR_f6vWzobddW9egXrM-dblZU4Qk8FKMbcxHxb`
