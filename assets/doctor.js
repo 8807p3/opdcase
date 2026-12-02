@@ -38,6 +38,8 @@
 
   const recordsList = document.getElementById("records-list");
   const filterSelect = document.getElementById("filter-status");
+  const searchInput = document.getElementById("search-input");
+  const clearSearchBtn = document.getElementById("clear-search-btn");
   const refreshBtn = document.getElementById("refresh-btn");
   const lockBtn = document.getElementById("lock-btn");
   const lastUpdated = document.getElementById("last-updated");
@@ -871,11 +873,20 @@
       if (filter === "active") return r.status !== "已看診";
       return r.status === filter;
     });
-    const list = sortRecords(filtered);
+    const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
+    const searched = q
+      ? filtered.filter((r) =>
+          `${r.visitNo || ""} ${r.childName || ""}`.toLowerCase().includes(q)
+        )
+      : filtered;
+    const list = sortRecords(searched);
 
     if (list.length === 0) {
-      recordsList.innerHTML =
-        '<div class="card" style="text-align:center;color:#64748b;">目前沒有符合條件的看診登記資料</div>';
+      recordsList.innerHTML = `<div class="card" style="text-align:center;color:#64748b;">${
+        q
+          ? `找不到符合「${escapeHtml(q)}」的看診資料`
+          : "目前沒有符合條件的看診登記資料"
+      }</div>`;
       return;
     }
 
@@ -1515,6 +1526,29 @@
       }
       if (qaSubmitBtn) {
         qaSubmitBtn.addEventListener("click", handleQuickAdd);
+      }
+      if (searchInput) {
+        const clearSearch = (keepFocus) => {
+          searchInput.value = "";
+          if (clearSearchBtn) clearSearchBtn.classList.add("hidden");
+          renderRecords();
+          if (keepFocus) searchInput.focus();
+        };
+        searchInput.addEventListener("input", () => {
+          if (clearSearchBtn) {
+            clearSearchBtn.classList.toggle("hidden", !searchInput.value);
+          }
+          renderRecords();
+        });
+        searchInput.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            clearSearch(false);
+          }
+        });
+        if (clearSearchBtn) {
+          clearSearchBtn.addEventListener("click", () => clearSearch(true));
+        }
       }
     }
     renderClinicStatus();
