@@ -684,7 +684,7 @@ textarea {
   color: #5b21b6;
 }
 
-/* 精簡卡片（未展開僅顯示單行，滑鼠停住／點擊或「看診中」才展開） */
+/* 精簡卡片（未展開僅顯示單行，點擊或「看診中」才展開） */
 .patient-card.is-compact {
   padding: 10px 14px;
   margin-bottom: 8px;

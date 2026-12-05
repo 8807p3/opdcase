@@ -52,9 +52,7 @@
     "危機處置",
     "家庭會談",
   ];
-  let hoverNurseCardId = null;
   const pinnedNurseCardIds = new Set();
-  let nurseHoverEnterTimer = null;
 
   const nowDemo = Date.now();
   const DEMO_RECORDS = [
@@ -683,7 +681,10 @@
       );
     }
     if (r.status === "已看診") {
-      return mkBtn("待看診", "恢復待看診", false);
+      return (
+        mkBtn("待看診", "恢復待看診", false) +
+        `<button type="button" class="btn btn-sm btn-quiet delete-btn" style="width:auto;padding:5px 10px;font-size:0.8rem;color:#b91c1c;" data-id="${idAttr}" title="刪除此筆紀錄（不計入統計）">🗑️ 刪除</button>`
+      );
     }
     // 待看診 or 初診已問完
     return isNurse
@@ -753,7 +754,6 @@
     const prevRecords = currentRecords;
     const nowMs = Date.now();
     mutationEpoch++;
-    if (hoverNurseCardId === id) hoverNurseCardId = null;
     pinnedNurseCardIds.delete(id);
 
     currentRecords = currentRecords.map((r) => {
@@ -832,6 +832,50 @@
       renderRecords();
       if (err.message !== "unauthorized") {
         alert("更新狀態失敗：" + err.message);
+      }
+    }
+  }
+
+  async function deleteRecord(id) {
+    const rec = currentRecords.find((item) => item.id === id);
+    const label = rec
+      ? [rec.visitNo, rec.patientName].filter(Boolean).join(" ") ||
+        rec.patientId ||
+        "此筆個案"
+      : "此筆個案";
+    if (
+      !confirm(
+        `確定要刪除「${label}」嗎？\n刪除後會從試算表移除，不會計入任何統計，且無法復原。`
+      )
+    ) {
+      renderRecords();
+      return;
+    }
+
+    const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
+    const prevRecords = currentRecords;
+    mutationEpoch++;
+    pinnedNurseCardIds.delete(id);
+    currentRecords = currentRecords.filter((r) => r.id !== id);
+    renderStats();
+    renderRecords();
+
+    if (!gasUrl) return;
+
+    try {
+      const json = await doctorPost({
+        action: "deleteRecord",
+        id,
+      });
+      if (!json.ok) throw new Error(json.error || "刪除失敗");
+      mutationEpoch++;
+      applyServerState(json);
+    } catch (err) {
+      currentRecords = prevRecords;
+      renderStats();
+      renderRecords();
+      if (err.message !== "unauthorized") {
+        alert("刪除失敗：" + err.message);
       }
     }
   }
@@ -1019,9 +1063,7 @@
         const isCompactCard = !isAlwaysExpanded;
         const isCardExpanded =
           isCompactCard &&
-          (r.id === hoverNurseCardId ||
-            pinnedNurseCardIds.has(r.id) ||
-            r.id === focusedNoteId);
+          (pinnedNurseCardIds.has(r.id) || r.id === focusedNoteId);
         const compactActiveTagsHtml =
           isCompactCard && r.doctorTags && r.doctorTags.length > 0
             ? `<span class="compact-active-tags">${r.doctorTags
@@ -1151,46 +1193,11 @@
 
     recordsList.querySelectorAll(".patient-card.is-compact").forEach((card) => {
       const cardId = card.dataset.cardId;
-      card.addEventListener("mouseenter", () => {
-        clearTimeout(nurseHoverEnterTimer);
-        nurseHoverEnterTimer = setTimeout(() => {
-          hoverNurseCardId = cardId;
-          recordsList
-            .querySelectorAll(".patient-card.is-compact.is-expanded")
-            .forEach((el) => {
-              const otherId = el.dataset.cardId;
-              if (
-                el !== card &&
-                !pinnedNurseCardIds.has(otherId) &&
-                otherId !== focusedNoteId
-              ) {
-                el.classList.remove("is-expanded");
-              }
-            });
-          card.classList.add("is-expanded");
-        }, 150);
-      });
-      card.addEventListener("mouseleave", (e) => {
-        clearTimeout(nurseHoverEnterTimer);
-        if (!e.relatedTarget) return;
-        setTimeout(() => {
-          if (
-            document.hasFocus() &&
-            !card.matches(":hover") &&
-            hoverNurseCardId === cardId
-          ) {
-            hoverNurseCardId = null;
-            if (!pinnedNurseCardIds.has(cardId) && focusedNoteId !== cardId) {
-              card.classList.remove("is-expanded");
-            }
-          }
-        }, 100);
-      });
       card.addEventListener("click", (e) => {
         if (e.target.closest("button, a, input")) return;
         if (pinnedNurseCardIds.has(cardId)) {
           pinnedNurseCardIds.delete(cardId);
-          if (hoverNurseCardId !== cardId && focusedNoteId !== cardId) {
+          if (focusedNoteId !== cardId) {
             card.classList.remove("is-expanded");
           }
         } else {
@@ -1204,6 +1211,13 @@
       btn.addEventListener("click", () => {
         btn.disabled = true;
         transitionStatus(btn.dataset.id, btn.dataset.next);
+      });
+    });
+
+    recordsList.querySelectorAll(".delete-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        btn.disabled = true;
+        deleteRecord(btn.dataset.id);
       });
     });
 

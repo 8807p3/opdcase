@@ -198,6 +198,24 @@ function doPost(e) {
       return getRecordsResponse_(payload.date);
     }
 
+    if (payload.action === "deleteRecord") {
+      const authErr = requireDoctorAuth_(payload.pin);
+      if (authErr) return authErr;
+      const targetId = String(payload.id || "");
+      const found = withSheetLock_(() => {
+        const sheet = getOrCreateSheet_();
+        const rows = sheet.getDataRange().getValues();
+        const idx = findRowIndexById_(rows, targetId);
+        if (idx <= 0) return false;
+        sheet.deleteRow(idx + 1);
+        return true;
+      });
+      if (!found) {
+        return jsonResponse_({ ok: false, error: "找不到該筆資料" });
+      }
+      return getRecordsResponse_(payload.date);
+    }
+
     if (payload.action === "updateDoctorMeta") {
       const authErr = requireDoctorAuth_(payload.pin);
       if (authErr) return authErr;
