@@ -136,3 +136,17 @@
 4. **快速找人、回診拿藥篩選與窄螢幕版面修正**（`doctor.html`、`assets/doctor.js`、`assets/style.css`）
    - 工具列新增看診號／姓名即時搜尋框（與左側下拉等高、`Esc` 清空）及 **`僅顯示：回診拿藥（未結案）`** 篩選選項。
    - 修正 `.patient-head` 窄螢幕下未換行導致看診號被擠成直排與空白過多的問題（`776a795`）。
+
+
+---
+
+## 2026-12-05｜看板點擊展開與刪除防呆、候診微覺察陪聊上線
+
+### 完成項目
+1. **看板改為點擊展開 ＆ 已看診刪除功能**（`assets/doctor.js`、`assets/style.css`、`gas/Code.gs`）
+   - 移除精簡卡片的 `mouseenter` / `mouseleave` 懸停展開，改為點擊卡片空白處（或複製／編輯備註）才展開，避免滑鼠經過時畫面跳動干擾。
+   - `已看診` 卡片在「恢復待看診」旁新增 `🗑️ 刪除`（含確認視窗與 `LockService` 鎖定），後端新增 `deleteRecord` 直接移除試算表該列，避免測試或誤建資料影響 `analytics.html` 統計（GAS **`@34`**）。
+2. **候診微覺察陪聊與對話品質優化**（`gas/AiService.gs`、`gas/Code.gs`、`assets/app.js`、`assets/i18n.js`）
+   - `handleFollowUpChat_` 改為自動辨識「家長／照顧者」與「個案本人（青少年）」口吻，病史追問上限縮減為 1 輪後即轉為同理鏡映與低門檻覺察引導，並加入防車軲轆重複句規則、1925 安全護欄與禁夾帶裸網址。
+   - 純情緒閒聊免寫入試算表、不搶 `LockService` 鎖；`clinicalNote` 僅保留客觀新事實或 `[候診想法]` 訴求摘要。
+   - 前端新增 `recommendedUrls` 去重過濾已推薦文章、`MAX_CHAT_TURNS = 12` 輪上限，並確保每次送出皆提供溫暖開場白（`defaultFollowUp`），GAS 部署更新至 **`@38`**。
