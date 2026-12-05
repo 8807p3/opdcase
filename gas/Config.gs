@@ -12,6 +12,7 @@
 
 const SHEET_NAME = "門診登記";
 const LOG_SHEET_NAME = "AI用量紀錄";
+const ERROR_SHEET_NAME = "AI錯誤紀錄";
 const CONFIG_SHEET_NAME = "Config";
 const DEFAULT_DOCTOR_PIN = "58100";
 const DEFAULT_DOCTOR_TAGS =
@@ -38,6 +39,7 @@ const LOG_HEADERS = [
   "預估費用(USD)",
   "預估費用(TWD)",
 ];
+const ERROR_HEADERS = ["日期", "時間", "動作", "模型", "錯誤階段", "錯誤訊息"];
 
 const HEADERS = [
   "日期",

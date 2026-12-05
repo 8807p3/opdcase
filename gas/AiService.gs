@@ -53,6 +53,42 @@ function logTokenUsage_(actionLabel, modelName, usageMetadata) {
   }
 }
 
+function getOrCreateErrorSheet_() {
+  const ss = getSpreadsheet_();
+  let sheet = ss.getSheetByName(ERROR_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(ERROR_SHEET_NAME);
+    sheet.appendRow(ERROR_HEADERS);
+    sheet.setFrozenRows(1);
+    sheet
+      .getRange(1, 1, 1, ERROR_HEADERS.length)
+      .setBackground("#991b1b")
+      .setFontColor("#ffffff")
+      .setFontWeight("bold");
+  }
+  return sheet;
+}
+
+function logAiError_(actionLabel, modelName, stage, detail) {
+  try {
+    const now = new Date();
+    const dateStr = Utilities.formatDate(now, "Asia/Taipei", "yyyy-MM-dd");
+    const timeStr = Utilities.formatDate(now, "Asia/Taipei", "HH:mm:ss");
+    const msg = String(detail || "").slice(0, 500);
+    const errSheet = getOrCreateErrorSheet_();
+    errSheet.appendRow([
+      dateStr,
+      timeStr,
+      actionLabel || "unknown",
+      modelName || "",
+      stage || "",
+      msg,
+    ]);
+  } catch (err) {
+    Logger.log("logAiError_ error: " + err);
+  }
+}
+
 function buildThinkingConfig_(modelName, thinkingSetting) {
   const m = String(modelName || "").toLowerCase();
   const level = String(thinkingSetting || "low").toLowerCase().trim();
@@ -161,9 +197,9 @@ function callOpenAiSingle_(
     );
 
     if (resp.getResponseCode() !== 200) {
-      Logger.log(
-        `OpenAI ${modelName} HTTP ${resp.getResponseCode()}: ${resp.getContentText()}`
-      );
+      const errMsg = `HTTP ${resp.getResponseCode()}: ${resp.getContentText()}`;
+      Logger.log(`OpenAI ${modelName} ${errMsg}`);
+      logAiError_(actionLabel, modelName, "http_error", errMsg);
       return null;
     }
 
@@ -195,8 +231,17 @@ function callOpenAiSingle_(
     if (rawText) {
       return JSON.parse(rawText);
     }
+    const finishReason =
+      body && body.choices && body.choices[0] && body.choices[0].finish_reason;
+    logAiError_(
+      actionLabel,
+      modelName,
+      "empty_response",
+      `finish_reason=${finishReason || "unknown"}`
+    );
   } catch (err) {
     Logger.log(`OpenAI ${modelName} error: ${err}`);
+    logAiError_(actionLabel, modelName, "exception", err);
   }
   return null;
 }
@@ -233,9 +278,9 @@ function callGeminiSingle_(
     });
 
     if (resp.getResponseCode() !== 200) {
-      Logger.log(
-        `Gemini ${modelName} HTTP ${resp.getResponseCode()}: ${resp.getContentText()}`
-      );
+      const errMsg = `HTTP ${resp.getResponseCode()}: ${resp.getContentText()}`;
+      Logger.log(`Gemini ${modelName} ${errMsg}`);
+      logAiError_(actionLabel, modelName, "http_error", errMsg);
       return null;
     }
     const body = JSON.parse(resp.getContentText());
@@ -255,8 +300,19 @@ function callGeminiSingle_(
     if (rawText) {
       return JSON.parse(rawText);
     }
+    const finishReason =
+      body && body.candidates && body.candidates[0] && body.candidates[0].finishReason;
+    const blockReason =
+      body && body.promptFeedback && body.promptFeedback.blockReason;
+    logAiError_(
+      actionLabel,
+      modelName,
+      "empty_response",
+      `finishReason=${finishReason || "unknown"}, blockReason=${blockReason || "none"}`
+    );
   } catch (err) {
     Logger.log(`Gemini ${modelName} error: ${err}`);
+    logAiError_(actionLabel, modelName, "exception", err);
   }
   return null;
 }
@@ -283,11 +339,14 @@ function callGeminiJson_(prompt, responseSchema, temperature, actionLabel) {
       );
       if (openAiResult) return openAiResult;
     } else {
-      Logger.log(
-        `AI_MODEL=${primaryModel} 但未設定 OPENAI_API_KEY，改用 ${GEMINI_FALLBACK_MODEL}`
-      );
+      const msg = `AI_MODEL=${primaryModel} 但未設定 OPENAI_API_KEY，改用 ${GEMINI_FALLBACK_MODEL}`;
+      Logger.log(msg);
+      logAiError_(actionLabel, primaryModel, "missing_api_key", msg);
     }
-    if (!geminiKey) return null;
+    if (!geminiKey) {
+      logAiError_(actionLabel, GEMINI_FALLBACK_MODEL, "missing_api_key", "未設定 GEMINI_API_KEY");
+      return null;
+    }
     return callGeminiSingle_(
       GEMINI_FALLBACK_MODEL,
       { thinkingBudget: 0 },
@@ -299,7 +358,10 @@ function callGeminiJson_(prompt, responseSchema, temperature, actionLabel) {
     );
   }
 
-  if (!geminiKey) return null;
+  if (!geminiKey) {
+    logAiError_(actionLabel, primaryModel, "missing_api_key", "未設定 GEMINI_API_KEY");
+    return null;
+  }
 
   const primaryResult = callGeminiSingle_(
     primaryModel,
@@ -517,8 +579,8 @@ function handleFollowUpChat_(
       );
     return {
       reply: isVi
-        ? "Đã ghi nhận thông tin bổ sung! Bác sĩ sẽ trao đổi trực tiếp với bạn khi vào khám."
-        : "收到您的補充！我已經幫您記錄下來，等一下進診間時醫師會親自為您說明。",
+        ? "Vất vả cho bạn rồi, hãy nghỉ ngơi một chút nhé. Tôi đã ghi lại thông tin này để bạn trao đổi trực tiếp với bác sĩ khi vào khám."
+        : "辛苦了，先讓自己喘口氣。這段狀況已經先幫您記下來，等一下進診間時可以直接和醫師聊聊。",
       clinicalNote: isTrivial ? "" : message,
       therapyNote: "",
       selectedUrls: [],
