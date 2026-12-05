@@ -149,4 +149,6 @@
 2. **候診微覺察陪聊與對話品質優化**（`gas/AiService.gs`、`gas/Code.gs`、`assets/app.js`、`assets/i18n.js`）
    - `handleFollowUpChat_` 改為自動辨識「家長／照顧者」與「個案本人（青少年）」口吻，病史追問上限縮減為 1 輪後即轉為同理鏡映與低門檻覺察引導，並加入防車軲轆重複句規則、1925 安全護欄與禁夾帶裸網址。
    - 純情緒閒聊免寫入試算表、不搶 `LockService` 鎖；`clinicalNote` 僅保留客觀新事實或核心訴求摘要（純文字無標籤，並避免重複事件主詞與句尾標點）。
-   - 前端新增 `recommendedUrls` 去重過濾已推薦文章、`MAX_CHAT_TURNS = 12` 輪上限，並確保每次送出皆提供溫暖開場白（`defaultFollowUp`），GAS 部署更新至 **`@40`**。
+   - 前端新增 `recommendedUrls` 去重過濾已推薦文章、`MAX_CHAT_TURNS = 12` 輪上限，並確保每次送出皆提供溫暖開場白（`defaultFollowUp`）。
+3. **AI 錯誤試算表自動紀錄 ＆ 備援回覆優化**（`gas/Config.gs`、`gas/AiService.gs`）
+   - 新增 `AI錯誤紀錄` 分頁（懶建立，發生 HTTP 錯誤、安全攔截／空回應、缺 Key 或例外時自動寫入），免除翻找 GAS 執行記錄的不便；同步柔化對話 API 失敗時的備援文案，GAS 部署更新至 **`@41`**。
