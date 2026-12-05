@@ -365,16 +365,18 @@ function doPost(e) {
             .map((c) => c.title)
         : [];
       const noteForDoctor = chatRes.clinicalNote || "";
-      withSheetLock_(() => {
-        const sheet = getOrCreateSheet_();
-        updateRowOnFollowUp_(
-          sheet,
-          targetId,
-          noteForDoctor,
-          hasNewArticles ? chatRes.therapyNote : "",
-          newTitles
-        );
-      });
+      if (noteForDoctor || hasNewArticles) {
+        withSheetLock_(() => {
+          const sheet = getOrCreateSheet_();
+          updateRowOnFollowUp_(
+            sheet,
+            targetId,
+            noteForDoctor,
+            hasNewArticles ? chatRes.therapyNote : "",
+            newTitles
+          );
+        });
+      }
       return jsonResponse_({
         ok: true,
         reply: chatRes.reply,

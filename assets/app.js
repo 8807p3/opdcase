@@ -57,6 +57,8 @@
 
   let currentRecordId = "";
   let chatHistory = [];
+  let recommendedUrls = new Set();
+  const MAX_CHAT_TURNS = 12;
   let lastSubmittedData = null;
   let currentLang = "zh";
   let firstVisitMode = "self";
@@ -545,6 +547,11 @@
   async function handleChatSend() {
     const msg = chatInput.value.trim();
     if (!msg) return;
+    if (chatHistory.filter((h) => h.role === "user").length >= MAX_CHAT_TURNS) {
+      chatInput.value = "";
+      appendChatBubble("bot", t("chatTurnLimit"));
+      return;
+    }
     chatInput.value = "";
     appendChatBubble("user", msg);
 
@@ -555,21 +562,24 @@
     const contextIssues = lastSubmittedData
       ? (lastSubmittedData.issues || []).filter((i) => i !== "傷害自己")
       : [];
-    let matchedPosts = await window.BlogSearch.searchBlogPosts(msg, 3, []);
+    let matchedPosts = (await window.BlogSearch.searchBlogPosts(msg, 6, [])).filter(
+      (p) => !recommendedUrls.has(p.url)
+    );
     if (matchedPosts.length === 0 && contextIssues.length > 0) {
-      matchedPosts = await window.BlogSearch.searchBlogPosts(
-        contextQuery,
-        3,
-        contextIssues
-      );
+      matchedPosts = (
+        await window.BlogSearch.searchBlogPosts(contextQuery, 6, contextIssues)
+      ).filter((p) => !recommendedUrls.has(p.url));
     }
-    const aiCandidates = window.BlogSearch.getAiCandidates
+    const rawCandidates = window.BlogSearch.getAiCandidates
       ? await window.BlogSearch.getAiCandidates(
           matchedPosts.length > 0 ? msg : contextQuery,
-          6,
+          10,
           matchedPosts.length > 0 ? [] : contextIssues
         )
       : matchedPosts;
+    const aiCandidates = rawCandidates
+      .filter((p) => !recommendedUrls.has(p.url))
+      .slice(0, 5);
     const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
 
     if (!gasUrl) {
@@ -614,6 +624,7 @@
         json.selectedUrls && json.selectedUrls.length > 0
           ? aiCandidates.filter((p) => json.selectedUrls.includes(p.url))
           : [];
+      replyLinks.forEach((p) => recommendedUrls.add(p.url));
       appendChatBubble("bot", replyText, replyLinks);
     } catch (err) {
       appendChatBubble("bot", t("chatNetErr"));
@@ -652,6 +663,7 @@
     lastSubmittedData = data;
     currentRecordId = "";
     chatHistory = [];
+    recommendedUrls = new Set();
     chatMessagesBox.innerHTML = "";
 
     renderSummaryCard(data);
@@ -771,6 +783,7 @@
     lastSubmittedData = data;
     currentRecordId = "";
     chatHistory = [];
+    recommendedUrls = new Set();
     chatMessagesBox.innerHTML = "";
 
     renderSummaryCard(data);
@@ -833,12 +846,14 @@
       const selectedSet = new Set(aiGuide.selectedUrls || []);
       const chosenPosts = aiCandidates.filter((p) => selectedSet.has(p.url));
       const displayPosts = chosenPosts.length > 0 ? chosenPosts : posts.slice(0, 2);
+      displayPosts.forEach((p) => recommendedUrls.add(p.url));
       resultArticlesHint.textContent = t("guideLinksLabel");
       renderArticles(resultArticlesBox, displayPosts);
     } else if (aiGuide && aiGuide.suitable === false) {
       resultArticlesHint.textContent = t("guideNotSuitable");
       resultArticlesBox.innerHTML = "";
     } else if (posts.length > 0) {
+      posts.forEach((p) => recommendedUrls.add(p.url));
       resultArticlesHint.textContent = t("guideDefaultLabel");
       renderArticles(resultArticlesBox, posts);
     } else {

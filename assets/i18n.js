@@ -87,8 +87,10 @@ window.CLINIC_I18N = {
     secResultGuide: "📖 衛教重點導讀與文章推薦",
     secChat: "💬 補充說明或延伸提問",
     chatHint:
-      "想補充更多細節給醫師，或對剛才的文章有疑問嗎？歡迎在下方直接對話（系統會一併轉交給醫師）。",
-    phChatInput: "輸入想補充的狀況，或想多問的問題…",
+      "想補充細節、問文章問題，或候診時想聊聊現在的心情、整理一句帶進診間的話，都可以直接打在下方。",
+    phChatInput: "聊聊現在的狀況或心情，或想問的問題…",
+    chatTurnLimit:
+      "快輪到看診了，先把剛才聊到的重點留給醫師，剩下的進診間直接和醫師聊喔！",
     btnChatSend: "送出",
     btnSending: "處理中…",
     footerNote:
@@ -217,8 +219,10 @@ window.CLINIC_I18N = {
     secResultGuide: "📖 Tóm tắt hướng dẫn & Bài viết gợi ý",
     secChat: "💬 Bổ sung thông tin hoặc hỏi thêm",
     chatHint:
-      "Bạn muốn bổ sung thêm chi tiết cho bác sĩ hoặc hỏi thêm về nội dung vừa đọc? Hãy nhắn bên dưới (hệ thống sẽ chuyển cho bác sĩ).",
-    phChatInput: "Nhập thông tin bổ sung hoặc câu hỏi thêm…",
+      "Bạn muốn bổ sung thêm chi tiết, hỏi về bài viết, hoặc chia sẻ cảm xúc khi ngồi chờ khám? Hãy nhắn bên dưới nhé.",
+    phChatInput: "Chia sẻ tình trạng, tâm trạng hoặc câu hỏi thêm…",
+    chatTurnLimit:
+      "Sắp đến lượt khám rồi, bạn hãy giữ lại những ý chính vừa trao đổi để trò chuyện trực tiếp với bác sĩ nhé!",
     btnChatSend: "Gửi",
     btnSending: "Đang xử lý…",
     footerNote:
