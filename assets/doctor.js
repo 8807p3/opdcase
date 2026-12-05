@@ -565,8 +565,10 @@
     if (r.otherDetail) {
       const cleanedDetail = r.otherDetail
         .replace(/\[(?:對話)?補充\]\s*/g, "")
-        .replace(/\s*\n+\s*/g, "；")
-        .trim();
+        .split(/\n+/)
+        .map((s) => s.trim().replace(/[。；，]+$/, ""))
+        .filter(Boolean)
+        .join("；");
       if (cleanedDetail) parts.push(cleanedDetail);
     }
     if (r.certDetail) {
