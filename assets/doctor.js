@@ -564,7 +564,7 @@
 
     if (r.otherDetail) {
       const cleanedDetail = r.otherDetail
-        .replace(/\[(?:對話)?補充\]\s*/g, "")
+        .replace(/\[(?:對話)?補充\]\s*|\[候診想法\]\s*/g, "")
         .split(/\n+/)
         .map((s) => s.trim().replace(/[。；，]+$/, ""))
         .filter(Boolean)

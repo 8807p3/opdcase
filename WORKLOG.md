@@ -148,5 +148,5 @@
    - `已看診` 卡片在「恢復待看診」旁新增 `🗑️ 刪除`（含確認視窗與 `LockService` 鎖定），後端新增 `deleteRecord` 直接移除試算表該列，避免測試或誤建資料影響 `analytics.html` 統計（GAS **`@34`**）。
 2. **候診微覺察陪聊與對話品質優化**（`gas/AiService.gs`、`gas/Code.gs`、`assets/app.js`、`assets/i18n.js`）
    - `handleFollowUpChat_` 改為自動辨識「家長／照顧者」與「個案本人（青少年）」口吻，病史追問上限縮減為 1 輪後即轉為同理鏡映與低門檻覺察引導，並加入防車軲轆重複句規則、1925 安全護欄與禁夾帶裸網址。
-   - 純情緒閒聊免寫入試算表、不搶 `LockService` 鎖；`clinicalNote` 僅保留客觀新事實或 `[候診想法]` 訴求摘要。
-   - 前端新增 `recommendedUrls` 去重過濾已推薦文章、`MAX_CHAT_TURNS = 12` 輪上限，並確保每次送出皆提供溫暖開場白（`defaultFollowUp`），GAS 部署更新至 **`@38`**。
+   - 純情緒閒聊免寫入試算表、不搶 `LockService` 鎖；`clinicalNote` 僅保留客觀新事實或核心訴求摘要（純文字無標籤，並避免重複事件主詞與句尾標點）。
+   - 前端新增 `recommendedUrls` 去重過濾已推薦文章、`MAX_CHAT_TURNS = 12` 輪上限，並確保每次送出皆提供溫暖開場白（`defaultFollowUp`），GAS 部署更新至 **`@40`**。
