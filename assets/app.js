@@ -862,7 +862,7 @@
 
     if (aiGuide && aiGuide.followUpQuestion) {
       appendChatBubble("bot", aiGuide.followUpQuestion);
-    } else if (data.otherDetail && posts.length === 0) {
+    } else {
       appendChatBubble("bot", t("defaultFollowUp"));
     }
 

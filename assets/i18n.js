@@ -111,7 +111,7 @@ window.CLINIC_I18N = {
     guideDefaultLabel: "來自醫師部落格《314風神學院》：",
     guideRecordedOnly: "已記錄您的狀況，看診時將由醫師親自與您討論。",
     defaultFollowUp:
-      "為了讓醫師更了解剛才您提到的狀況，方便補充一下大約持續多久、發生頻率，或當時的情境嗎？",
+      "候診這段時間，您自己的心理電量還好嗎？如果有最想先讓醫師知道的一件事，也可以直接跟我聊聊。",
     chatOfflineSaved:
       "已將您的補充記在看診重點小卡中！這個問題看診時將由醫師親自為您說明。",
     chatOfflineWithArticle:
@@ -244,7 +244,7 @@ window.CLINIC_I18N = {
     guideDefaultLabel: "Bài viết từ blog bác sĩ《314風神學院》:",
     guideRecordedOnly: "Đã ghi nhận tình trạng của bạn, bác sĩ sẽ trao đổi trực tiếp khi khám.",
     defaultFollowUp:
-      "Để bác sĩ hiểu rõ hơn tình trạng bạn vừa nêu, bạn có thể cho biết thêm việc này kéo dài bao lâu, tần suất thế nào hoặc thường xảy ra trong hoàn cảnh nào không?",
+      "Trong lúc ngồi chờ khám, bạn có thấy mệt mỏi hay áp lực nhiều không? Nếu có điều gì muốn bác sĩ biết trước, bạn cứ nhắn chia sẻ nhé.",
     chatOfflineSaved:
       "Đã ghi chú thêm vào phiếu tóm tắt! Bác sĩ sẽ giải đáp trực tiếp khi bạn vào khám.",
     chatOfflineWithArticle:
