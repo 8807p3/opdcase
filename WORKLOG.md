@@ -167,3 +167,14 @@
    - 於 `assets/search.js` 補入「容易生氣、講不聽」（`暴怒`、`易怒`、`暴走`、`失控`、`脾氣`、`衝動`、`情緒調節`）、「聯絡簿／書包／忘記帶回」與「漏吃／忘記吃藥」等高辨識度同義詞（commit `b065833`）。
    - 透過瀏覽器於《314風神學院》Blogger 後台完成 7 篇短標題／偏文學性標題優化（《慍忳》、《都是你的錯》、《心情溫度計》、《每日行為報告卡》、《時間感》、《整理好難》、《有聲繪本整理》），並觸發 `sync-blog.yml` 同步更新 `data/posts.json`。
 
+---
+
+## 2026-12-07｜清理舊版單軌切換碼 ＆ 精簡候診對話 Prompt（不強迫發問）
+
+### 完成項目
+1. **移除 `rewriteTherapyNote` 遺留程式碼**（`assets/doctor.js`、`gas/Code.gs`、`gas/AiService.gs`）
+   - 雙軌心理治療草稿已於 12-02 上線，清除看板 `.switch-note-btn` / `rewritingIds`、後端 `rewriteTherapyNote` 路由及 `rewriteTherapyNote_()` / `getTherapyNoteRules_()`（保留舊版單軌紀錄之純顯示與複製功能）。
+2. **調整初次送出問卷與多輪對話 Prompt**（`gas/AiService.gs`、`assets/app.js`、`assets/i18n.js`）
+   - 初次送出問卷之 `followUpQuestion` 改為選填（僅在問題過於籠統需釐清時才提問），並移除前端強制塞入 `defaultFollowUp` 開場提問的 fallback。
+   - 精簡 `handleFollowUpChat_` Prompt（縮減約 40% 字數並修正台灣慣用語），為策略 B 補上「語氣收斂時溫暖收尾、不硬拋問題」的出口，且於無剩餘可推薦文章時省略雙軌病歷長篇規範；GAS 部署更新至 **`@42`**。
+

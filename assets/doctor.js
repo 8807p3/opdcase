@@ -140,7 +140,6 @@
   let eventsBound = false;
   let mutationEpoch = 0;
   let focusedNoteId = "";
-  const rewritingIds = new Set();
 
   const PIN_STORAGE_KEY = "clinic_doctor_pin";
   const ROLE_STORAGE_KEY = "clinic_dashboard_role";
@@ -446,7 +445,7 @@
 
     modeNotice.classList.add("hidden");
     const isAutoPoll = isPoll === true;
-    if (isAutoPoll && (rewritingIds.size > 0 || focusedNoteId)) return;
+    if (isAutoPoll && focusedNoteId) return;
 
     const startEpoch = mutationEpoch;
     try {
@@ -1032,22 +1031,10 @@
                     </div>
                   </div>`;
                 }
-                const isCurrentlySupportive =
-                  /Supportive\s+Psychotherapy/i.test(parsedNote.single) &&
-                  !/Re-educative/i.test(parsedNote.single.split("\n")[0] || "");
-                const nextType = isCurrentlySupportive
-                  ? "Re-educative"
-                  : "Supportive";
-                const isRewriting = rewritingIds.has(r.id);
                 return `<div style="margin-top:8px;padding:8px 12px;background:#f8fafc;border-left:3px solid #1f6f78;border-radius:6px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px;flex-wrap:wrap;">
                     <strong style="color:#16535a;font-size:0.86rem;">🧠 心理治療紀錄草稿</strong>
                     <div style="display:flex;gap:4px;">
-                      <button type="button" class="btn btn-quiet btn-sm switch-note-btn" data-note-id="${escapeHtml(
-                        r.id
-                      )}" data-target-type="${nextType}" style="padding:2px 8px;font-size:0.78rem;" ${
-                  isRewriting ? "disabled" : ""
-                }>${isRewriting ? "轉換中…" : `切換為 ${nextType}`}</button>
                       <button type="button" class="btn btn-quiet btn-sm copy-note-btn" data-note-id="${escapeHtml(
                         r.id
                       )}" data-default-label="複製紀錄" style="padding:2px 8px;font-size:0.78rem;">複製紀錄</button>
@@ -1285,63 +1272,6 @@
         btn.disabled = false;
         btn.textContent = "已儲存！";
         setTimeout(() => (btn.textContent = "儲存"), 1200);
-      });
-    });
-
-    recordsList.querySelectorAll(".switch-note-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.dataset.noteId;
-        const targetType = btn.dataset.targetType;
-        if (rewritingIds.has(id)) return;
-        const rec = currentRecords.find((item) => item.id === id);
-        if (!rec) return;
-
-        const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
-        if (!gasUrl) {
-          const demoNote =
-            targetType === "Supportive"
-              ? "治療標題：Supportive Psychotherapy - 情緒支持與親子壓力調適\n相關內容記載：針對個案近期情緒挫折與互動壓力，予以情緒同理與支持，協助家長緩解教養焦慮並維繫治療聯盟。"
-              : "治療標題：Re-educative Psychotherapy - 注意力轉移與執行功能因應策略\n相關內容記載：針對個案近期寫作業拖延與情緒煩躁情形，協助家長釐清注意力轉換困難之機轉，並引導建立分段任務與正向回饋等行為因應策略。";
-          currentRecords = currentRecords.map((item) =>
-            item.id === id ? { ...item, therapyNote: demoNote } : item
-          );
-          renderRecords();
-          return;
-        }
-
-        rewritingIds.add(id);
-        btn.disabled = true;
-        btn.textContent = "轉換中…";
-        try {
-          const context = [
-            ...(rec.issues || []),
-            rec.otherDetail || "",
-          ]
-            .filter(Boolean)
-            .join("；");
-          const json = await doctorPost({
-            action: "rewriteTherapyNote",
-            id,
-            targetType,
-            currentNote: rec.therapyNote,
-            context,
-          });
-          if (!json.ok || !json.therapyNote) {
-            throw new Error(json.error || "轉換失敗");
-          }
-          mutationEpoch++;
-          currentRecords = currentRecords.map((item) =>
-            item.id === id ? { ...item, therapyNote: json.therapyNote } : item
-          );
-          rewritingIds.delete(id);
-          renderRecords();
-        } catch (err) {
-          rewritingIds.delete(id);
-          renderRecords();
-          if (err.message !== "unauthorized") {
-            alert("轉換治療紀錄失敗，請稍後再試");
-          }
-        }
       });
     });
 

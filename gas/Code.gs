@@ -306,34 +306,6 @@ function doPost(e) {
       return getRecordsResponse_(payload.date);
     }
 
-    if (payload.action === "rewriteTherapyNote") {
-      const authErr = requireDoctorAuth_(payload.pin);
-      if (authErr) return authErr;
-      const targetId = String(payload.id || "");
-      const targetType =
-        payload.targetType === "Supportive" ? "Supportive" : "Re-educative";
-      const newNote = rewriteTherapyNote_(
-        targetType,
-        String(payload.currentNote || ""),
-        String(payload.context || "")
-      );
-      if (!newNote) {
-        return jsonResponse_({ ok: false, error: "改寫失敗，請稍後再試" });
-      }
-      const updated = withSheetLock_(() => {
-        const sheet = getOrCreateSheet_();
-        const rows = sheet.getDataRange().getValues();
-        const idx = findRowIndexById_(rows, targetId);
-        if (idx === -1) return false;
-        sheet.getRange(idx + 1, COL.THERAPY_NOTE).setValue(newNote);
-        return true;
-      });
-      if (updated) {
-        return jsonResponse_({ ok: true, id: targetId, therapyNote: newNote });
-      }
-      return jsonResponse_({ ok: false, error: "找不到該筆資料" });
-    }
-
     if (!isClinicOpen_()) {
       return jsonResponse_({
         ok: false,

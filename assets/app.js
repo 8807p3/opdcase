@@ -862,8 +862,6 @@
 
     if (aiGuide && aiGuide.followUpQuestion) {
       appendChatBubble("bot", aiGuide.followUpQuestion);
-    } else {
-      appendChatBubble("bot", t("defaultFollowUp"));
     }
 
     // 運算完成後自動捲動到「衛教重點導讀與文章推薦」區塊
