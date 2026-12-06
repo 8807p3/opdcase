@@ -1223,22 +1223,12 @@
       });
     });
 
-    function pinCardExpanded(id) {
-      if (!id) return;
-      pinnedNurseCardIds.add(id);
-      const card = recordsList.querySelector(
-        `.patient-card.is-compact[data-card-id="${id}"]`
-      );
-      if (card) card.classList.add("is-expanded");
-    }
-
     recordsList.querySelectorAll(".copy-summary-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const rec = currentRecords.find(
           (item) => item.id === btn.dataset.summaryId
         );
         if (!rec) return;
-        pinCardExpanded(rec.id);
         copyWithFeedback(
           btn,
           formatChartSummary(rec),
@@ -1370,7 +1360,6 @@
             : parsedNote.supportive
           : parsedNote.single;
         const defaultLabel = btn.dataset.defaultLabel || "複製紀錄";
-        pinCardExpanded(rec.id);
         copyWithFeedback(
           btn,
           textToCopy,
