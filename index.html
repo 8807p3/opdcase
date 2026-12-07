@@ -90,11 +90,12 @@
           <!-- 同來的家長 -->
           <section class="card">
             <div class="field-group">
-              <label class="field-label" data-i18n="lblParent">同來的家長</label>
+              <label class="field-label" data-i18n="lblParent">同來的家長（可複選）</label>
               <div class="option-grid">
-                <label class="option-pill"><input type="radio" name="parent" value="媽媽" required /> <span data-i18n="optMom">媽媽</span></label>
-                <label class="option-pill"><input type="radio" name="parent" value="爸爸" /> <span data-i18n="optDad">爸爸</span></label>
-                <label class="option-pill"><input type="radio" name="parent" value="其他" /> <span data-i18n="optOther">其他</span></label>
+                <label class="option-pill"><input type="checkbox" name="parent" value="媽媽" /> <span data-i18n="optMom">媽媽</span></label>
+                <label class="option-pill"><input type="checkbox" name="parent" value="爸爸" /> <span data-i18n="optDad">爸爸</span></label>
+                <label class="option-pill"><input type="checkbox" name="parent" value="獨自前來" /> <span data-i18n="optSelf">獨自前來</span></label>
+                <label class="option-pill"><input type="checkbox" name="parent" value="其他" /> <span data-i18n="optOther">其他</span></label>
               </div>
               <input type="text" id="parent-other" class="hidden" style="margin-top: 8px;" data-i18n-ph="phParentOther" placeholder="請填寫稱謂（例如：阿嬤、姑姑）" />
             </div>
@@ -121,6 +122,7 @@
               <label class="option-pill"><input type="radio" name="q2" value="沒有" /> <span data-i18n="optQ2No">沒有</span></label>
               <label class="option-pill"><input type="radio" name="q2" value="看狀況" /> <span data-i18n="optQ2Cond">看狀況</span></label>
             </div>
+            <input type="text" id="q2-cond-detail" class="hidden" style="margin-top: 8px;" data-i18n-ph="phQ2CondDetail" placeholder="可補充說明情況（例如：看有無活動、考試前）" />
           </div>
 
           <div class="field-group">
@@ -170,6 +172,13 @@
           <div class="field-group">
             <label class="field-label" for="other-detail" data-i18n="lblOtherDetail">其他補充（需要討論的狀況、想問醫師的問題或調整藥物）</label>
             <textarea id="other-detail" name="otherDetail" data-i18n-ph="phOtherDetail" placeholder="例如：最近寫作業拖拉、吃藥後中午食慾不好、想問假日要不要吃藥…"></textarea>
+          </div>
+
+          <div class="field-group">
+            <label class="option-pill">
+              <input type="checkbox" id="has-paper-form" name="hasPaperForm" />
+              <span data-i18n="optHasPaperForm">📋 本次有帶紙本問卷／量表要繳交（需計分）</span>
+            </label>
           </div>
 
           <div class="field-group">

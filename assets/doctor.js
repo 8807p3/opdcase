@@ -521,6 +521,8 @@
     if (q2 === "有") return "假日有服藥";
     if (q2 === "沒有") return "假日沒服藥";
     if (q2 === "看狀況") return "假日看狀況服藥";
+    const condMatch = String(q2 || "").match(/^看狀況[（(](.+)[）)]$/);
+    if (condMatch) return `假日看狀況服藥（${condMatch[1]}）`;
     if (q2 === "尚未服藥") return "尚未服藥";
     return q2 ? `假日服藥：${q2}` : "";
   }
@@ -539,7 +541,9 @@
 
   function formatChartSummary(r) {
     const parts = [];
-    if (r.parent) parts.push(`${r.parent}陪同`);
+    if (r.parent) {
+      parts.push(r.parent === "獨自前來" ? "獨自前來" : `${r.parent}陪同`);
+    }
     const medText = formatHolidayMed(r.q2);
     if (medText) parts.push(medText);
 
@@ -951,6 +955,9 @@
         const displayTitle =
           [r.visitNo, r.childName].filter(Boolean).join(" ") || "未填姓名";
         const isVi = r.lang === "vi";
+        const hasPaperForm = /有帶紙本問卷|交問卷|需計分/.test(
+          r.certDetail || ""
+        );
 
         let liveTimerHtml = "";
         if (r.status === "看診中" && r.timing?.segStartMs) {
@@ -1128,6 +1135,11 @@
                 ${
                   r.selfHarm
                     ? `<span class="badge badge-danger" style="margin-left:4px;">⚠️ 自傷風險</span>`
+                    : ""
+                }
+                ${
+                  hasPaperForm
+                    ? `<span class="badge" style="margin-left:4px;background:#fef3c7;color:#b45309;border:1px solid #f59e0b;">📋 交問卷／計分</span>`
                     : ""
                 }
                 ${compactActiveTagsHtml}

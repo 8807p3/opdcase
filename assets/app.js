@@ -28,6 +28,7 @@
   const firstVisitFormLink = document.getElementById("first-visit-form-link");
   const firstVisitMissingUrl = document.getElementById("first-visit-missing-url");
   const parentOtherInput = document.getElementById("parent-other");
+  const q2CondDetailInput = document.getElementById("q2-cond-detail");
   const statusStableRadio = document.getElementById("recent-stable");
   const statusUnstableRadio = document.getElementById("recent-unstable");
   const issueCheckboxes = Array.from(
@@ -38,6 +39,7 @@
   const otherDetailInput = document.getElementById("other-detail");
   const certCheckbox = document.getElementById("need-cert");
   const certDetailInput = document.getElementById("cert-detail");
+  const paperFormCheckbox = document.getElementById("has-paper-form");
 
   const liveSearchInput = document.getElementById("live-search-input");
   const liveArticlesBox = document.getElementById("live-articles");
@@ -128,12 +130,11 @@
         firstVisitMode === "staff"
       );
     }
-    const parentFirstRadio = document.querySelector('input[name="parent"]');
     const q1FirstRadio = document.querySelector('input[name="q1"]');
     const q2FirstRadio = document.querySelector('input[name="q2"]');
-    if (parentFirstRadio) parentFirstRadio.required = !isFirst;
     if (q1FirstRadio) q1FirstRadio.required = !isFirst;
     if (q2FirstRadio) q2FirstRadio.required = !isFirst;
+    validateParentSelection();
     applyPublicConfigOverrides();
   }
 
@@ -172,6 +173,7 @@
     }
     applyPublicConfigOverrides();
     validatePatientIdentity();
+    validateParentSelection();
   }
 
   function validatePatientIdentity() {
@@ -186,6 +188,23 @@
     if (visitNoInput) visitNoInput.setCustomValidity("");
     if (childNameInput) childNameInput.setCustomValidity("");
     return true;
+  }
+
+  function validateParentSelection() {
+    const parentInputs = Array.from(
+      document.querySelectorAll('input[name="parent"]')
+    );
+    const firstParentInput = parentInputs[0];
+    if (!firstParentInput) return true;
+    const isFirst =
+      document.querySelector('input[name="visitCategory"]:checked')?.value ===
+      "first";
+    if (isFirst || parentInputs.some((el) => el.checked)) {
+      firstParentInput.setCustomValidity("");
+      return true;
+    }
+    firstParentInput.setCustomValidity(t("errParentRequired"));
+    return false;
   }
 
   if (visitNoInput) {
@@ -214,12 +233,46 @@
     }
   });
 
-  // Parent "其他" toggle
-  document.querySelectorAll('input[name="parent"]').forEach((radio) => {
+  // Parent "其他" toggle, "獨自前來" mutual exclusion & validation sync
+  const parentCheckboxes = Array.from(
+    document.querySelectorAll('input[name="parent"]')
+  );
+  const parentSelfCheckbox = document.querySelector(
+    'input[name="parent"][value="獨自前來"]'
+  );
+  const parentOtherCheckbox = document.querySelector(
+    'input[name="parent"][value="其他"]'
+  );
+  parentCheckboxes.forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) {
+        if (cb.value === "獨自前來") {
+          parentCheckboxes.forEach((other) => {
+            if (other !== cb) other.checked = false;
+          });
+        } else if (parentSelfCheckbox) {
+          parentSelfCheckbox.checked = false;
+        }
+        syncPillStyles();
+      }
+      validateParentSelection();
+      const isOtherChecked = Boolean(
+        parentOtherCheckbox && parentOtherCheckbox.checked
+      );
+      parentOtherInput.classList.toggle("hidden", !isOtherChecked);
+      if (cb.value === "其他" && isOtherChecked) {
+        parentOtherInput.focus();
+      }
+    });
+  });
+
+  // Q2 "看狀況" toggle
+  document.querySelectorAll('input[name="q2"]').forEach((radio) => {
     radio.addEventListener("change", () => {
-      const isOther = radio.value === "其他" && radio.checked;
-      parentOtherInput.classList.toggle("hidden", !isOther);
-      if (isOther) parentOtherInput.focus();
+      if (!q2CondDetailInput) return;
+      const isCond = radio.value === "看狀況" && radio.checked;
+      q2CondDetailInput.classList.toggle("hidden", !isCond);
+      if (isCond) q2CondDetailInput.focus();
     });
   });
 
@@ -356,15 +409,25 @@
 
   function collectFormData(recommendedPosts) {
     const { formattedVisitNo, rawChildName, displayName } = getIdentityFields();
-    const parentChoice =
-      document.querySelector('input[name="parent"]:checked')?.value || "";
-    const parent =
-      parentChoice === "其他"
+    const parentChoices = Array.from(
+      document.querySelectorAll('input[name="parent"]:checked')
+    ).map((el) =>
+      el.value === "其他"
         ? parentOtherInput.value.trim() || "其他家長"
-        : parentChoice;
+        : el.value
+    );
+    const parent = parentChoices.join("、");
 
     const q1 = document.querySelector('input[name="q1"]:checked')?.value || "";
-    const q2 = document.querySelector('input[name="q2"]:checked')?.value || "";
+    const q2Choice =
+      document.querySelector('input[name="q2"]:checked')?.value || "";
+    const q2CondDetail = q2CondDetailInput
+      ? q2CondDetailInput.value.trim()
+      : "";
+    const q2 =
+      q2Choice === "看狀況" && q2CondDetail
+        ? `看狀況（${q2CondDetail}）`
+        : q2Choice;
     const medDays = document.getElementById("med-days").value.trim();
 
     const recentStatus = statusUnstableRadio.checked
@@ -375,8 +438,14 @@
       .map((cb) => cb.value);
 
     const otherDetail = otherDetailInput.value.trim();
-    const needCert = certCheckbox.checked;
-    const certDetail = certDetailInput.value.trim();
+    const rawNeedCert = certCheckbox.checked;
+    const rawCertDetail = certDetailInput.value.trim();
+    const hasPaperForm = Boolean(paperFormCheckbox && paperFormCheckbox.checked);
+    const certParts = [];
+    if (hasPaperForm) certParts.push("📋 有帶紙本問卷需計分");
+    if (rawNeedCert) certParts.push(rawCertDetail || "需要評估/診斷證明");
+    const needCert = rawNeedCert || hasPaperForm;
+    const certDetail = certParts.join("；");
 
     return {
       visitCategory: "followup",
@@ -763,6 +832,11 @@
       "followup";
     if (visitCategory === "first") {
       submitFirstVisit(firstVisitMode === "staff" ? "staff" : "child");
+      return;
+    }
+    if (!validateParentSelection()) {
+      const firstParentInput = document.querySelector('input[name="parent"]');
+      if (firstParentInput) firstParentInput.reportValidity();
       return;
     }
 
