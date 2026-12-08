@@ -235,6 +235,14 @@ function doPost(e) {
         if (payload.doctorNote !== undefined) {
           updates[COL.DOCTOR_NOTE] = String(payload.doctorNote || "");
         }
+        if (payload.visitNo !== undefined) {
+          const vNo = String(payload.visitNo || "").trim();
+          updates[COL.VISIT_NO] = vNo;
+          updates[COL.QUEUE_ORDER] = parseQueueOrder_(vNo);
+        }
+        if (payload.childName !== undefined) {
+          updates[COL.CHILD_NAME] = String(payload.childName || "").trim();
+        }
         if (
           payload.queueOrder !== undefined &&
           payload.queueOrder !== null &&

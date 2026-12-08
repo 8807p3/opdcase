@@ -654,6 +654,29 @@ textarea {
   align-items: center;
 }
 
+.patient-edit-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.patient-edit-input {
+  padding: 4px 8px !important;
+  font-size: 0.86rem !important;
+  border-radius: 6px !important;
+  width: auto !important;
+}
+
+.patient-edit-input.visit-no {
+  width: 72px !important;
+}
+
+.patient-edit-input.child-name {
+  width: 120px !important;
+}
+
 .doctor-note-input {
   flex: 1;
   padding: 6px 10px !important;

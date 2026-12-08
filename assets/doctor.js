@@ -140,9 +140,16 @@
   let eventsBound = false;
   let mutationEpoch = 0;
   let focusedNoteId = "";
+  let editingPatientId = "";
 
   const PIN_STORAGE_KEY = "clinic_doctor_pin";
   const ROLE_STORAGE_KEY = "clinic_dashboard_role";
+
+  function formatVisitNo(raw) {
+    const v = String(raw || "").trim();
+    if (!v) return "";
+    return /^\d+$/.test(v) ? `${v}號` : v;
+  }
 
   function escapeHtml(str) {
     return String(str || "")
@@ -445,7 +452,7 @@
 
     modeNotice.classList.add("hidden");
     const isAutoPoll = isPoll === true;
-    if (isAutoPoll && focusedNoteId) return;
+    if (isAutoPoll && (focusedNoteId || editingPatientId)) return;
 
     const startEpoch = mutationEpoch;
     try {
@@ -885,32 +892,37 @@
     }
   }
 
-  async function saveDoctorMeta(id, nextTags, nextNote) {
+  async function saveDoctorMeta(id, patch) {
     const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
     mutationEpoch++;
-    currentRecords = currentRecords.map((r) =>
-      r.id === id
-        ? {
-            ...r,
-            doctorTags: Array.isArray(nextTags) ? nextTags : r.doctorTags,
-            doctorNote: nextNote !== undefined ? nextNote : r.doctorNote,
-          }
-        : r
-    );
+    currentRecords = currentRecords.map((r) => {
+      if (r.id !== id) return r;
+      const next = { ...r };
+      if (Array.isArray(patch.doctorTags)) next.doctorTags = patch.doctorTags;
+      if (patch.doctorNote !== undefined) next.doctorNote = patch.doctorNote;
+      if (patch.visitNo !== undefined) {
+        next.visitNo = patch.visitNo;
+        next.queueOrder = parseInt(patch.visitNo, 10) || 999999;
+      }
+      if (patch.childName !== undefined) next.childName = patch.childName;
+      return next;
+    });
     renderRecords();
     if (!gasUrl) {
       return;
     }
     try {
       const payload = { action: "updateDoctorMeta", id };
-      if (Array.isArray(nextTags)) payload.doctorTags = nextTags;
-      if (nextNote !== undefined) payload.doctorNote = nextNote;
+      if (Array.isArray(patch.doctorTags)) payload.doctorTags = patch.doctorTags;
+      if (patch.doctorNote !== undefined) payload.doctorNote = patch.doctorNote;
+      if (patch.visitNo !== undefined) payload.visitNo = patch.visitNo;
+      if (patch.childName !== undefined) payload.childName = patch.childName;
       const json = await doctorPost(payload);
       if (!json.ok) throw new Error(json.error || "儲存失敗");
       mutationEpoch++;
     } catch (err) {
       if (err.message !== "unauthorized") {
-        alert("儲存診間註記失敗，請稍後再試");
+        alert("儲存診間資料失敗，請稍後再試");
       }
     }
   }
@@ -1059,7 +1071,9 @@
         const isCompactCard = !isAlwaysExpanded;
         const isCardExpanded =
           isCompactCard &&
-          (pinnedNurseCardIds.has(r.id) || r.id === focusedNoteId);
+          (pinnedNurseCardIds.has(r.id) ||
+            r.id === focusedNoteId ||
+            r.id === editingPatientId);
         const compactActiveTagsHtml =
           isCompactCard && r.doctorTags && r.doctorTags.length > 0
             ? `<span class="compact-active-tags">${r.doctorTags
@@ -1118,7 +1132,33 @@
           <div class="patient-head">
             <div class="${isCompactCard ? "compact-head-left" : ""}">
               <div>
-                <span class="patient-name">${escapeHtml(displayTitle)}</span>
+                ${
+                  editingPatientId === r.id
+                    ? `<span class="patient-edit-inline">
+                        <input type="text" class="patient-edit-input visit-no" data-edit-vno="${escapeHtml(
+                          r.id
+                        )}" value="${escapeHtml(
+                        r.visitNo || ""
+                      )}" placeholder="診號" aria-label="看診號" />
+                        <input type="text" class="patient-edit-input child-name" data-edit-name="${escapeHtml(
+                          r.id
+                        )}" value="${escapeHtml(
+                        r.childName || ""
+                      )}" placeholder="姓名／暱稱" aria-label="姓名" />
+                        <button type="button" class="btn btn-primary btn-sm save-patient-edit-btn" data-save-edit-id="${escapeHtml(
+                          r.id
+                        )}" style="width:auto;padding:3px 9px;font-size:0.78rem;">儲存</button>
+                        <button type="button" class="btn btn-quiet btn-sm cancel-patient-edit-btn" data-cancel-edit-id="${escapeHtml(
+                          r.id
+                        )}" style="width:auto;padding:3px 8px;font-size:0.78rem;">取消</button>
+                      </span>`
+                    : `<span class="patient-name">${escapeHtml(
+                        displayTitle
+                      )}</span>
+                      <button type="button" class="btn btn-quiet btn-sm edit-patient-btn" data-edit-id="${escapeHtml(
+                        r.id
+                      )}" title="修改看診號／姓名" aria-label="修改看診號或姓名" style="width:auto;padding:1px 6px;font-size:0.78rem;margin-left:2px;">✏️</button>`
+                }
                 <span style="color:#64748b;font-size:0.86rem;margin-left:8px;">
                   報到 ${escapeHtml((r.timestamp || "").slice(0, 5))}
                 </span>
@@ -1195,7 +1235,7 @@
     recordsList.querySelectorAll(".patient-card.is-compact").forEach((card) => {
       const cardId = card.dataset.cardId;
       card.addEventListener("click", (e) => {
-        if (e.target.closest("button, a, input")) return;
+        if (e.target.closest("button, a, input, .patient-edit-inline")) return;
         if (pinnedNurseCardIds.has(cardId)) {
           pinnedNurseCardIds.delete(cardId);
           if (focusedNoteId !== cardId) {
@@ -1248,7 +1288,7 @@
         else set.add(tag);
         const nextTags = Array.from(set);
         chip.classList.toggle("active", set.has(tag));
-        saveDoctorMeta(id, nextTags, undefined);
+        saveDoctorMeta(id, { doctorTags: nextTags });
       });
     });
 
@@ -1280,7 +1320,7 @@
         if (!inp) return;
         btn.disabled = true;
         btn.textContent = "儲存中…";
-        await saveDoctorMeta(id, undefined, inp.value.trim());
+        await saveDoctorMeta(id, { doctorNote: inp.value.trim() });
         btn.disabled = false;
         btn.textContent = "已儲存！";
         setTimeout(() => (btn.textContent = "儲存"), 1200);
@@ -1308,6 +1348,66 @@
           defaultLabel,
           "請手動複製心理治療紀錄："
         );
+      });
+    });
+
+    recordsList.querySelectorAll(".edit-patient-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.editId;
+        editingPatientId = id;
+        pinnedNurseCardIds.add(id);
+        renderRecords();
+        const vNoInput = recordsList.querySelector(
+          `.patient-edit-input.visit-no[data-edit-vno="${id}"]`
+        );
+        if (vNoInput) {
+          vNoInput.focus();
+          vNoInput.select();
+        }
+      });
+    });
+
+    recordsList.querySelectorAll(".cancel-patient-edit-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        editingPatientId = "";
+        renderRecords();
+      });
+    });
+
+    recordsList.querySelectorAll(".save-patient-edit-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.saveEditId;
+        const vNoInp = recordsList.querySelector(
+          `.patient-edit-input.visit-no[data-edit-vno="${id}"]`
+        );
+        const nameInp = recordsList.querySelector(
+          `.patient-edit-input.child-name[data-edit-name="${id}"]`
+        );
+        const nextVNo = formatVisitNo(vNoInp ? vNoInp.value : "");
+        const nextName = nameInp ? nameInp.value.trim() : "";
+        if (!nextVNo && !nextName) {
+          alert("看診號與姓名不能同時為空");
+          return;
+        }
+        editingPatientId = "";
+        saveDoctorMeta(id, { visitNo: nextVNo, childName: nextName });
+      });
+    });
+
+    recordsList.querySelectorAll(".patient-edit-input").forEach((inp) => {
+      inp.addEventListener("keydown", (e) => {
+        const id = inp.dataset.editVno || inp.dataset.editName;
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const saveBtn = recordsList.querySelector(
+            `.save-patient-edit-btn[data-save-edit-id="${id}"]`
+          );
+          if (saveBtn) saveBtn.click();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          editingPatientId = "";
+          renderRecords();
+        }
       });
     });
   }
@@ -1374,11 +1474,7 @@
 
   async function handleQuickAdd() {
     const rawVNo = qaVisitNo ? qaVisitNo.value.trim() : "";
-    const formattedVNo = rawVNo
-      ? /^\d+$/.test(rawVNo)
-        ? `${rawVNo}號`
-        : rawVNo
-      : "";
+    const formattedVNo = formatVisitNo(rawVNo);
     const name = qaName ? qaName.value.trim() : "";
     if (!formattedVNo && !name) {
       alert("請至少填寫看診號或姓名");
