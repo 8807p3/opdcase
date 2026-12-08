@@ -279,7 +279,7 @@ function doPost(e) {
         visitType: visitType,
         visitNo: String(payload.visitNo || "").trim(),
         childName: String(payload.childName || "").trim(),
-        doctorTags: isFirst ? "初診" : "",
+        doctorTags: "",
         doctorNote: String(payload.doctorNote || "").trim(),
         lang: "zh",
       });
@@ -389,7 +389,7 @@ function doPost(e) {
         visitType: visitType,
         visitNo: String(d.visitNo || "").trim(),
         childName: String(d.childName || "").trim(),
-        doctorTags: "初診",
+        doctorTags: "",
         lang: lang,
       });
       withSheetLock_(() => {
