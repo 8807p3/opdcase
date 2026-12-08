@@ -1179,7 +1179,7 @@
                 }
                 ${
                   hasPaperForm
-                    ? `<span class="badge" style="margin-left:4px;background:#fef3c7;color:#b45309;border:1px solid #f59e0b;">📋 交問卷／計分</span>`
+                    ? `<span class="badge" style="margin-left:4px;background:#f8f4e8;color:#856404;font-weight:600;font-size:0.72rem;padding:2px 7px;">📋 交問卷</span>`
                     : ""
                 }
                 ${compactActiveTagsHtml}
