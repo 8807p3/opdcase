@@ -756,57 +756,68 @@
     const idAttr = escapeHtml(r.id);
     const hasConsult = (r.timing?.consultMs || 0) > 0;
     const isNurse = currentRole === "nurse";
-    const mkBtn = (nextStatus, label, primary = false) =>
+    const mkBtn = (nextStatus, label, primary = false, title = "") =>
       `<button type="button" class="btn btn-sm ${
         primary ? "btn-primary" : "btn-quiet"
-      } status-btn" style="width:auto;padding:5px 10px;font-size:0.8rem;" data-id="${idAttr}" data-next="${escapeHtml(
+      } status-btn" style="width:auto;padding:4px 8px;font-size:0.78rem;" data-id="${idAttr}" data-next="${escapeHtml(
         nextStatus
-      )}">${escapeHtml(label)}</button>`;
+      )}"${title ? ` title="${escapeHtml(title)}"` : ""}>${escapeHtml(
+        label
+      )}</button>`;
+    const delBtn = `<button type="button" class="btn btn-sm btn-quiet delete-btn" style="width:auto;padding:4px 8px;font-size:0.78rem;color:#b91c1c;" data-id="${idAttr}" title="刪除此筆紀錄（不計入統計）" aria-label="刪除">🗑️</button>`;
+
+    const consultLabel = hasConsult ? "▶ 續看" : "▶ 看診";
+    const consultTitle = hasConsult ? "繼續看診" : "開始看診";
 
     if (r.status === "看診中") {
       return (
-        mkBtn("已看診", "✓ 結束看診", true) +
-        mkBtn("測驗／問卷中", "⏸ 測驗／問卷", false)
+        mkBtn("已看診", "✓ 結束", true, "結束看診") +
+        mkBtn("測驗／問卷中", "⏸ 測驗", false, "暫離去測驗／問卷") +
+        delBtn
       );
     }
     if (r.status === "初診待問") {
-      return isNurse
-        ? mkBtn("初診已問完", "✅ 初診問完", true) +
-            mkBtn("測驗／問卷中", "📝 去測驗", false) +
-            mkBtn("看診中", "▶ 開始看診", false)
-        : mkBtn("看診中", "▶ 開始看診", true) +
-            mkBtn("初診已問完", "✅ 初診問完", false) +
-            mkBtn("測驗／問卷中", "📝 去測驗", false);
+      return (
+        (isNurse
+          ? mkBtn("初診已問完", "✅ 問完", true, "初診問完") +
+            mkBtn("測驗／問卷中", "📝 測驗", false, "去測驗／問卷") +
+            mkBtn("看診中", "▶ 看診", false, "開始看診")
+          : mkBtn("看診中", "▶ 看診", true, "開始看診") +
+            mkBtn("初診已問完", "✅ 問完", false, "初診問完") +
+            mkBtn("測驗／問卷中", "📝 測驗", false, "去測驗／問卷")) + delBtn
+      );
     }
     if (r.status === "測驗／問卷中") {
-      return isNurse
-        ? mkBtn("測驗完成待看", "✅ 測驗完成", true) +
-            mkBtn("看診中", hasConsult ? "▶ 繼續看診" : "▶ 開始看診", false) +
-            mkBtn("已看診", "✓ 結束看診", false)
-        : mkBtn("看診中", hasConsult ? "▶ 繼續看診" : "▶ 開始看診", true) +
-            mkBtn("測驗完成待看", "✅ 測驗完成", false) +
-            mkBtn("已看診", "✓ 結束看診", false);
+      return (
+        (isNurse
+          ? mkBtn("測驗完成待看", "✅ 測完", true, "測驗完成待看") +
+            mkBtn("看診中", consultLabel, false, consultTitle) +
+            mkBtn("已看診", "✓ 結束", false, "直接結束看診")
+          : mkBtn("看診中", consultLabel, true, consultTitle) +
+            mkBtn("測驗完成待看", "✅ 測完", false, "測驗完成待看") +
+            mkBtn("已看診", "✓ 結束", false, "直接結束看診")) + delBtn
+      );
     }
     if (r.status === "測驗完成待看") {
       return (
-        mkBtn("看診中", hasConsult ? "▶ 繼續看診" : "▶ 開始看診", true) +
-        mkBtn("已看診", "✓ 結束看診", false)
+        mkBtn("看診中", consultLabel, true, consultTitle) +
+        mkBtn("已看診", "✓ 結束", false, "直接結束看診") +
+        delBtn
       );
     }
     if (r.status === "已看診") {
-      return (
-        mkBtn("待看診", "恢復待看診", false) +
-        `<button type="button" class="btn btn-sm btn-quiet delete-btn" style="width:auto;padding:5px 10px;font-size:0.8rem;color:#b91c1c;" data-id="${idAttr}" title="刪除此筆紀錄（不計入統計）">🗑️ 刪除</button>`
-      );
+      return mkBtn("待看診", "↩ 恢復", false, "恢復為待看診") + delBtn;
     }
     // 待看診 or 初診已問完
-    return isNurse
-      ? mkBtn("測驗／問卷中", "📝 去測驗", false) +
-          mkBtn("看診中", "▶ 開始看診", true) +
-          mkBtn("已看診", "✓ 直接已看診", false)
-      : mkBtn("看診中", "▶ 開始看診", true) +
-          mkBtn("測驗／問卷中", "📝 去測驗", false) +
-          mkBtn("已看診", "✓ 直接已看診", false);
+    return (
+      (isNurse
+        ? mkBtn("測驗／問卷中", "📝 測驗", false, "去測驗／問卷") +
+          mkBtn("看診中", "▶ 看診", true, "開始看診") +
+          mkBtn("已看診", "✓ 結案", false, "直接標記已看診（純拿藥等）")
+        : mkBtn("看診中", "▶ 看診", true, "開始看診") +
+          mkBtn("測驗／問卷中", "📝 測驗", false, "去測驗／問卷") +
+          mkBtn("已看診", "✓ 結案", false, "直接標記已看診（純拿藥等）")) + delBtn
+    );
   }
 
   function getStatusMeta(r) {
