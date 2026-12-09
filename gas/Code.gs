@@ -235,6 +235,7 @@ function doPost(e) {
         if (payload.doctorNote !== undefined) {
           updates[COL.DOCTOR_NOTE] = String(payload.doctorNote || "");
         }
+        let merged = false;
         if (payload.visitNo !== undefined) {
           const vNo = String(payload.visitNo || "").trim();
           updates[COL.VISIT_NO] = vNo;
@@ -251,12 +252,43 @@ function doPost(e) {
           updates[COL.QUEUE_ORDER] = Number(payload.queueOrder);
         }
         writeRowCells_(sheet, idx + 1, updates);
-        return true;
+        if (payload.visitNo !== undefined) {
+          const refreshedRows = sheet.getDataRange().getValues();
+          merged = mergePlaceholderOnVisitNoEdit_(
+            sheet,
+            refreshedRows,
+            idx,
+            String(payload.visitNo || "").trim(),
+            Date.now()
+          );
+        }
+        return { found: true, merged: merged };
       });
-      if (!found) {
+      if (!found || !found.found) {
         return jsonResponse_({ ok: false, error: "找不到該筆資料" });
       }
-      return jsonResponse_({ ok: true, id: targetId });
+      return jsonResponse_({
+        ok: true,
+        id: targetId,
+        merged: Boolean(found.merged),
+      });
+    }
+
+    if (payload.action === "checkinBridge") {
+      const authErr = requireDoctorAuth_(payload.pin);
+      if (authErr) return authErr;
+      const eventType = String(payload.event || "").trim();
+      const kseq = parseInt(payload.kseq, 10);
+      if (!kseq || kseq <= 0) {
+        return jsonResponse_({ ok: false, error: "無效的看診號 kseq" });
+      }
+      const eventTime = String(payload.time || "").trim();
+      const nowMs = Date.now();
+      const result = withSheetLock_(() => {
+        const sheet = getOrCreateSheet_();
+        return handleCheckinBridge_(sheet, eventType, kseq, eventTime, nowMs);
+      });
+      return jsonResponse_(result);
     }
 
     if (payload.action === "quickAddPatient") {
@@ -384,7 +416,7 @@ function doPost(e) {
           : d.firstVisitTarget === "adult"
           ? "初診(大人/自填)"
           : "初診(兒青/自填)";
-      const row = buildNewRowArray_({
+      const rowParams = {
         nowMs: nowMs,
         id: id,
         status: "初診待問",
@@ -393,14 +425,41 @@ function doPost(e) {
         childName: String(d.childName || "").trim(),
         doctorTags: "",
         lang: lang,
-      });
-      withSheetLock_(() => {
+      };
+      const finalId = withSheetLock_(() => {
         const sheet = getOrCreateSheet_();
-        sheet.appendRow(row);
+        const kseq = parseQueueOrder_(rowParams.visitNo);
+        if (kseq < 999999) {
+          const rows = sheet.getDataRange().getValues();
+          const dateStr = Utilities.formatDate(
+            new Date(nowMs),
+            "Asia/Taipei",
+            "yyyy-MM-dd"
+          );
+          const sessionSlot = getSessionSlot_(formatHms_(nowMs));
+          const existingIdx = findActiveRowByQueueOrder_(
+            rows,
+            dateStr,
+            kseq,
+            sessionSlot,
+            false
+          );
+          if (existingIdx !== -1) {
+            return mergeSubmittedRow_(
+              sheet,
+              existingIdx,
+              rows[existingIdx],
+              rowParams,
+              nowMs
+            ).id;
+          }
+        }
+        sheet.appendRow(buildNewRowArray_(rowParams));
+        return id;
       });
       return jsonResponse_({
         ok: true,
-        id: id,
+        id: finalId,
         isFirstVisit: true,
         firstVisitMode: firstVisitMode,
         aiGuide: null,
@@ -465,7 +524,7 @@ function doPost(e) {
         ? String(d.medDays).trim()
         : "";
 
-    const row = buildNewRowArray_({
+    const rowParams = {
       nowMs: nowMs,
       id: id,
       status: "待看診",
@@ -483,14 +542,41 @@ function doPost(e) {
       therapyNote: therapyNote,
       recommendedTitlesText: recommendedTitles.join("；"),
       lang: lang,
-    });
+    };
 
-    withSheetLock_(() => {
+    const finalId = withSheetLock_(() => {
       const sheet = getOrCreateSheet_();
-      sheet.appendRow(row);
+      const kseq = parseQueueOrder_(rowParams.visitNo);
+      if (kseq < 999999) {
+        const rows = sheet.getDataRange().getValues();
+        const dateStr = Utilities.formatDate(
+          new Date(nowMs),
+          "Asia/Taipei",
+          "yyyy-MM-dd"
+        );
+        const sessionSlot = getSessionSlot_(formatHms_(nowMs));
+        const existingIdx = findActiveRowByQueueOrder_(
+          rows,
+          dateStr,
+          kseq,
+          sessionSlot,
+          false
+        );
+        if (existingIdx !== -1) {
+          return mergeSubmittedRow_(
+            sheet,
+            existingIdx,
+            rows[existingIdx],
+            rowParams,
+            nowMs
+          ).id;
+        }
+      }
+      sheet.appendRow(buildNewRowArray_(rowParams));
+      return id;
     });
 
-    return jsonResponse_({ ok: true, id: id, aiGuide: aiGuide });
+    return jsonResponse_({ ok: true, id: finalId, aiGuide: aiGuide });
   } catch (err) {
     return jsonResponse_({ ok: false, error: String(err) });
   }

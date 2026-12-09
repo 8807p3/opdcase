@@ -1,0 +1,8 @@
+{
+  "gasUrl": "https://script.google.com/macros/s/AKfycbw6lYZ5FE2wI3M8dv4DIaop8LFl1ywR_f6vWzobddW9egXrM-dblZU4Qk8FKMbcxHxb/exec",
+  "doctorUrl": "https://8807p3.github.io/opdcase/doctor.html",
+  "patientUrl": "https://8807p3.github.io/opdcase/",
+  "pin": "58100",
+  "logDir": "C:\\cm\\log\\CheckV2ClientLog",
+  "pollMs": 1000
+}

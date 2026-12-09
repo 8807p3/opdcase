@@ -1044,6 +1044,9 @@
       const json = await doctorPost(payload);
       if (!json.ok) throw new Error(json.error || "儲存失敗");
       mutationEpoch++;
+      if (json.merged) {
+        fetchRecords(false);
+      }
     } catch (err) {
       if (err.message !== "unauthorized") {
         alert("儲存診間資料失敗，請稍後再試");
@@ -1094,6 +1097,7 @@
         const hasPaperForm = /有帶紙本問卷|交問卷|需計分/.test(
           r.certDetail || ""
         );
+        const checkinTime = (r.timing && r.timing.checkinTime) || "";
 
         let liveTimerHtml = "";
         if (r.status === "看診中" && r.timing?.segStartMs) {
@@ -1317,6 +1321,13 @@
                 ${
                   r.selfHarm
                     ? `<span class="badge badge-danger" style="margin-left:4px;">⚠️ 自傷風險</span>`
+                    : ""
+                }
+                ${
+                  checkinTime
+                    ? `<span class="badge" style="margin-left:4px;background:#e0f2fe;color:#0369a1;font-weight:600;font-size:0.72rem;padding:2px 7px;" title="健保卡插卡報到時間：${escapeHtml(
+                        checkinTime
+                      )}">💳 ${escapeHtml(checkinTime.slice(0, 5))}</span>`
                     : ""
                 }
                 ${

@@ -36,6 +36,8 @@ function parseTiming_(rawJson, dateStr, submitTimeStr) {
           finishedMs: Number(parsed.finishedMs) || 0,
           consultMs: Number(parsed.consultMs) || 0,
           pauseMs: Number(parsed.pauseMs) || 0,
+          checkinMs: Number(parsed.checkinMs) || 0,
+          checkinTime: String(parsed.checkinTime || ""),
           lang: String(parsed.lang || "zh"),
         };
       }
@@ -56,6 +58,8 @@ function parseTiming_(rawJson, dateStr, submitTimeStr) {
     finishedMs: 0,
     consultMs: 0,
     pauseMs: 0,
+    checkinMs: 0,
+    checkinTime: "",
     lang: "zh",
   };
 }
@@ -277,23 +281,7 @@ function applyTransition_(sheet, rows, rowIdx0, targetStatus, nowMs, autoFinishO
     updates[COL.STATUS] = "初診已問完";
   } else if (targetStatus === "看診中") {
     if (autoFinishOther !== false) {
-      for (let i = 1; i < rows.length; i++) {
-        if (i === rowIdx0) continue;
-        const otherDate =
-          rows[i][COL.DATE - 1] instanceof Date
-            ? Utilities.formatDate(
-                rows[i][COL.DATE - 1],
-                "Asia/Taipei",
-                "yyyy-MM-dd"
-              )
-            : String(rows[i][COL.DATE - 1] || "");
-        if (
-          otherDate === rowDate &&
-          String(rows[i][COL.STATUS - 1] || "") === "看診中"
-        ) {
-          finalizeToDone_(sheet, i, rows[i], nowMs);
-        }
-      }
+      finishOtherConsultingRows_(sheet, rows, rowDate, rowIdx0, nowMs);
     }
     if (timing.pauseStartMs) {
       timing.pauseMs += Math.max(0, nowMs - timing.pauseStartMs);
@@ -453,6 +441,8 @@ function buildNewRowArray_(params) {
     finishedMs: 0,
     consultMs: 0,
     pauseMs: 0,
+    checkinMs: Number(params.checkinMs) || 0,
+    checkinTime: String(params.checkinTime || ""),
     lang: params.lang || "zh",
   };
 
@@ -483,5 +473,321 @@ function buildNewRowArray_(params) {
   row[COL.TIMING_JSON - 1] = JSON.stringify(timing);
   row[COL.ID - 1] = params.id;
   return row;
+}
+
+function generateRecordId_(nowMs) {
+  return (
+    Utilities.formatDate(new Date(nowMs), "Asia/Taipei", "HHmmss") +
+    "-" +
+    Math.floor(1000 + Math.random() * 9000)
+  );
+}
+
+function getSessionSlot_(timeStr) {
+  const m = String(timeStr || "").match(/^(\d{1,2}):/);
+  if (!m) return "";
+  const h = Number(m[1]);
+  if (h < 13) return "AM";
+  if (h < 18) return "PM";
+  return "NIGHT";
+}
+
+function isBridgePlaceholder_(visitType) {
+  return visitType === "插卡報到" || visitType === "叫號建卡";
+}
+
+function findActiveRowByQueueOrder_(rows, dateStr, kseq, sessionSlot, onlyPlaceholder, excludeIdx0) {
+  if (!kseq || kseq >= 999999) return -1;
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (excludeIdx0 !== undefined && i === excludeIdx0) continue;
+    const r = rows[i];
+    if (formatCellDate_(r[COL.DATE - 1]) !== dateStr) continue;
+    const status = String(r[COL.STATUS - 1] || "");
+    if (status === "已看診") continue;
+    const qOrder = Number(r[COL.QUEUE_ORDER - 1]) || 999999;
+    if (qOrder !== kseq) continue;
+    const vType = String(r[COL.VISIT_TYPE - 1] || "");
+    if (onlyPlaceholder && !isBridgePlaceholder_(vType)) continue;
+    if (sessionSlot) {
+      const rowSlot = getSessionSlot_(formatCellTime_(r[COL.SUBMIT_TIME - 1]));
+      if (rowSlot && rowSlot !== sessionSlot) continue;
+    }
+    return i;
+  }
+  return -1;
+}
+
+function revertShortConsultOrFinalize_(sheet, rowIdx0, rowArr, nowMs) {
+  const rowDate = formatCellDate_(rowArr[COL.DATE - 1]);
+  const submitTimeStr = formatCellTime_(rowArr[COL.SUBMIT_TIME - 1]);
+  const timing = parseTiming_(rowArr[COL.TIMING_JSON - 1], rowDate, submitTimeStr);
+  const segElapsed = timing.segStartMs ? Math.max(0, nowMs - timing.segStartMs) : 0;
+  const totalConsultMs = (timing.consultMs || 0) + segElapsed;
+
+  // 若剛叫號不到 30 秒（且未曾暫停測驗）就被下一號擠掉，視為叫不到人／過號，自動退回待看診
+  if (totalConsultMs < 30000 && !timing.pauseMs) {
+    const visitType = String(rowArr[COL.VISIT_TYPE - 1] || "");
+    const revertStatus =
+      visitType.indexOf("初診") === 0 && !timing.intakeDoneMs
+        ? "初診待問"
+        : "待看診";
+    timing.firstConsultMs = 0;
+    timing.segStartMs = 0;
+    timing.finishedMs = 0;
+    timing.consultMs = 0;
+    const updates = {};
+    updates[COL.STATUS] = revertStatus;
+    updates[COL.START_TIME] = "";
+    updates[COL.END_TIME] = "";
+    updates[COL.WAIT_MIN] = "";
+    updates[COL.CONSULT_MIN] = "";
+    updates[COL.TOTAL_MIN] = "";
+    updates[COL.TIMING_JSON] = JSON.stringify(timing);
+    writeRowCells_(sheet, rowIdx0 + 1, updates);
+    return;
+  }
+
+  finalizeToDone_(sheet, rowIdx0, rowArr, nowMs);
+}
+
+function finishOtherConsultingRows_(sheet, rows, dateStr, excludeIdx0, nowMs) {
+  for (let i = 1; i < rows.length; i++) {
+    if (i === excludeIdx0) continue;
+    if (
+      formatCellDate_(rows[i][COL.DATE - 1]) === dateStr &&
+      String(rows[i][COL.STATUS - 1] || "") === "看診中"
+    ) {
+      revertShortConsultOrFinalize_(sheet, i, rows[i], nowMs);
+    }
+  }
+}
+
+function unionDelimitedList_(existingStr, newStr, sep) {
+  const arr = String(existingStr || "")
+    .split(sep)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  String(newStr || "")
+    .split(sep)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .forEach((item) => {
+      if (arr.indexOf(item) === -1) arr.push(item);
+    });
+  return arr.join(sep);
+}
+
+function mergeSubmittedRow_(sheet, rowIdx0, rowArr, params, nowMs) {
+  const rowNum = rowIdx0 + 1;
+  const existingType = String(rowArr[COL.VISIT_TYPE - 1] || "");
+  const existingStatus = String(rowArr[COL.STATUS - 1] || "待看診");
+  const isPlaceholder = isBridgePlaceholder_(existingType);
+  const rowDate = formatCellDate_(rowArr[COL.DATE - 1]);
+  const submitTimeStr = formatCellTime_(rowArr[COL.SUBMIT_TIME - 1]);
+  const timing = parseTiming_(rowArr[COL.TIMING_JSON - 1], rowDate, submitTimeStr);
+  timing.lang = params.lang || timing.lang || "zh";
+
+  const updates = {};
+  updates[COL.TIMING_JSON] = JSON.stringify(timing);
+
+  if (isPlaceholder) {
+    updates[COL.VISIT_TYPE] = params.visitType || "複診";
+    if (params.visitNo) {
+      updates[COL.VISIT_NO] = params.visitNo;
+      updates[COL.QUEUE_ORDER] = parseQueueOrder_(params.visitNo);
+    }
+    if (params.childName) updates[COL.CHILD_NAME] = params.childName;
+    if (params.parent) updates[COL.PARENT] = params.parent;
+    if (params.q1) updates[COL.Q1] = params.q1;
+    if (params.q2) updates[COL.Q2] = params.q2;
+    if (params.medDays !== "") updates[COL.MED_DAYS] = params.medDays;
+    if (params.recentStatus) updates[COL.RECENT_STATUS] = params.recentStatus;
+    if (params.issuesText) updates[COL.ISSUES] = params.issuesText;
+    if (params.otherDetail) updates[COL.OTHER_DETAIL] = params.otherDetail;
+    if (params.certText) updates[COL.CERT_DETAIL] = params.certText;
+    if (params.therapyNote) updates[COL.THERAPY_NOTE] = params.therapyNote;
+    if (params.recommendedTitlesText) {
+      updates[COL.REC_TITLES] = params.recommendedTitlesText;
+    }
+    if (existingStatus === "待看診" && params.status && params.status !== "待看診") {
+      updates[COL.STATUS] = params.status;
+    }
+  } else {
+    // 已有問卷（重複掃碼／重複送出）：保留原本狀態與時間，僅補齊或疊加新內容
+    if (params.childName && !rowArr[COL.CHILD_NAME - 1]) {
+      updates[COL.CHILD_NAME] = params.childName;
+    }
+    if (params.parent) {
+      updates[COL.PARENT] = unionDelimitedList_(
+        rowArr[COL.PARENT - 1],
+        params.parent,
+        "、"
+      );
+    }
+    if (params.q1) updates[COL.Q1] = params.q1;
+    if (params.q2) updates[COL.Q2] = params.q2;
+    if (params.medDays !== "") updates[COL.MED_DAYS] = params.medDays;
+    if (params.recentStatus) updates[COL.RECENT_STATUS] = params.recentStatus;
+    if (params.issuesText) {
+      updates[COL.ISSUES] = unionDelimitedList_(
+        rowArr[COL.ISSUES - 1],
+        params.issuesText,
+        "；"
+      );
+    }
+    if (params.otherDetail) {
+      const prevParsed = splitOtherDetail_(rowArr[COL.OTHER_DETAIL - 1]);
+      const nextParsed = splitOtherDetail_(params.otherDetail);
+      let nextOriginal = prevParsed.original;
+      if (nextParsed.original && prevParsed.original !== nextParsed.original) {
+        nextOriginal = prevParsed.original
+          ? `${prevParsed.original}\n${nextParsed.original}`
+          : nextParsed.original;
+      }
+      const nextCondensed = nextParsed.condensed || prevParsed.condensed;
+      updates[COL.OTHER_DETAIL] = mergeOtherDetail_(nextOriginal, nextCondensed);
+    }
+    if (params.certText) updates[COL.CERT_DETAIL] = params.certText;
+    if (params.therapyNote) updates[COL.THERAPY_NOTE] = params.therapyNote;
+    if (params.recommendedTitlesText) {
+      updates[COL.REC_TITLES] = unionDelimitedList_(
+        rowArr[COL.REC_TITLES - 1],
+        params.recommendedTitlesText,
+        "；"
+      );
+    }
+  }
+
+  writeRowCells_(sheet, rowNum, updates);
+  return { id: String(rowArr[COL.ID - 1] || ""), merged: true };
+}
+
+function handleCheckinBridge_(sheet, eventType, kseq, eventTime, nowMs) {
+  const rows = sheet.getDataRange().getValues();
+  const dateStr = Utilities.formatDate(new Date(nowMs), "Asia/Taipei", "yyyy-MM-dd");
+  const timeStr = eventTime || formatHms_(nowMs);
+  const sessionSlot = getSessionSlot_(timeStr);
+  const idx = findActiveRowByQueueOrder_(rows, dateStr, kseq, sessionSlot, false);
+
+  if (eventType === "patient_checkin") {
+    if (idx !== -1) {
+      const r = rows[idx];
+      const timing = parseTiming_(
+        r[COL.TIMING_JSON - 1],
+        formatCellDate_(r[COL.DATE - 1]),
+        formatCellTime_(r[COL.SUBMIT_TIME - 1])
+      );
+      if (!timing.checkinTime) {
+        timing.checkinTime = timeStr;
+        timing.checkinMs = nowMs;
+        sheet.getRange(idx + 1, COL.TIMING_JSON).setValue(JSON.stringify(timing));
+      }
+      return { ok: true, id: String(r[COL.ID - 1] || ""), action: "updated_checkin" };
+    }
+
+    const id = generateRecordId_(nowMs);
+    const row = buildNewRowArray_({
+      nowMs: nowMs,
+      id: id,
+      status: "待看診",
+      visitType: "插卡報到",
+      visitNo: `${kseq}號`,
+      checkinMs: nowMs,
+      checkinTime: timeStr,
+      lang: "zh",
+    });
+    sheet.appendRow(row);
+    return { ok: true, id: id, action: "created_checkin" };
+  }
+
+  if (eventType === "patient_called") {
+    if (idx !== -1) {
+      const r = rows[idx];
+      const currentStatus = String(r[COL.STATUS - 1] || "");
+      const id = String(r[COL.ID - 1] || "");
+      if (currentStatus === "看診中") {
+        return { ok: true, id: id, action: "already_consulting" };
+      }
+      applyTransition_(sheet, rows, idx, "看診中", nowMs, true);
+      return { ok: true, id: id, action: "transitioned_to_consulting" };
+    }
+
+    finishOtherConsultingRows_(sheet, rows, dateStr, -1, nowMs);
+    const id = generateRecordId_(nowMs);
+    const row = buildNewRowArray_({
+      nowMs: nowMs,
+      id: id,
+      status: "看診中",
+      visitType: "叫號建卡",
+      visitNo: `${kseq}號`,
+      lang: "zh",
+    });
+    sheet.appendRow(row);
+    return { ok: true, id: id, action: "created_consulting" };
+  }
+
+  return { ok: false, error: "不支援的 bridge 事件：" + eventType };
+}
+
+function mergePlaceholderOnVisitNoEdit_(sheet, rows, targetIdx0, newVisitNo, nowMs) {
+  const newQueueOrder = parseQueueOrder_(newVisitNo);
+  if (newQueueOrder >= 999999) return false;
+  const targetRow = rows[targetIdx0];
+  const dateStr = formatCellDate_(targetRow[COL.DATE - 1]);
+  const targetTime = formatCellTime_(targetRow[COL.SUBMIT_TIME - 1]);
+  const sessionSlot = getSessionSlot_(targetTime);
+
+  const phIdx0 = findActiveRowByQueueOrder_(
+    rows,
+    dateStr,
+    newQueueOrder,
+    sessionSlot,
+    true,
+    targetIdx0
+  );
+  if (phIdx0 === -1) return false;
+
+  const phRow = rows[phIdx0];
+  const targetTiming = parseTiming_(
+    targetRow[COL.TIMING_JSON - 1],
+    dateStr,
+    targetTime
+  );
+  const phTiming = parseTiming_(
+    phRow[COL.TIMING_JSON - 1],
+    formatCellDate_(phRow[COL.DATE - 1]),
+    formatCellTime_(phRow[COL.SUBMIT_TIME - 1])
+  );
+
+  if (phTiming.checkinTime && !targetTiming.checkinTime) {
+    targetTiming.checkinTime = phTiming.checkinTime;
+    targetTiming.checkinMs = phTiming.checkinMs;
+  }
+  if (phTiming.submitMs && (!targetTiming.submitMs || phTiming.submitMs < targetTiming.submitMs)) {
+    targetTiming.submitMs = phTiming.submitMs;
+  }
+
+  const updates = {};
+  const phStatus = String(phRow[COL.STATUS - 1] || "");
+  const targetStatus = String(targetRow[COL.STATUS - 1] || "");
+  if (
+    phStatus === "看診中" &&
+    (targetStatus === "待看診" || targetStatus === "初診待問")
+  ) {
+    targetTiming.firstConsultMs = phTiming.firstConsultMs || nowMs;
+    targetTiming.segStartMs = phTiming.segStartMs || nowMs;
+    updates[COL.STATUS] = "看診中";
+    updates[COL.START_TIME] =
+      formatCellTime_(phRow[COL.START_TIME - 1]) || formatHms_(nowMs);
+    if (targetTiming.submitMs) {
+      updates[COL.WAIT_MIN] = roundMin_(
+        Math.max(0, targetTiming.firstConsultMs - targetTiming.submitMs)
+      );
+    }
+  }
+  updates[COL.TIMING_JSON] = JSON.stringify(targetTiming);
+  writeRowCells_(sheet, targetIdx0 + 1, updates);
+  sheet.deleteRow(phIdx0 + 1);
+  return true;
 }
 

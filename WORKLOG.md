@@ -197,5 +197,10 @@
 4. **AI 滾動濃縮長文摘要（零試算表欄位變動）**（`gas/AiService.gs`、`gas/SheetService.gs`、`gas/Code.gs`、`assets/doctor.js`、`doctor.html`）
    - 於初次送出問卷（補充超過 160 字）與多輪對話（累積超過 160 字）同一趟 AI 請求中，順便產出 ≤140 字 `condensedNote` 並以 `[HIS濃縮]` 標記共寫於 `其他補充/對話` 欄（維持 28 欄結構不變，並完整保留原文）；GAS 部署更新至 **`@45`**。
    - 看板端 `doctor.js` 預設直接顯示 `AI濃縮` 版並供一鍵複製（保留 500 Big5 bytes 保底），下方附 `展開原文` 小按鈕隨時查閱完整原文。
+5. **院方報到機（1.0.3.36）Log Bridge 連動與合併防呆**（`gas/Code.gs`、`gas/SheetService.gs`、`assets/doctor.js`、`bridge/watch-checkin.ps1`、`bridge/啟動報到連動.bat`、`bridge/bridge.config.example.json`）
+   - 後端新增 `checkinBridge` 端點（`DOCTOR_PIN` 驗證、不增試算表欄位，維持 28 欄結構將 `checkinTime`／`checkinMs` 共存於 `TIMING_JSON`），接收 `patient_checkin`（插卡報到）與 `patient_called`（護理師叫號）事件。
+   - 支援「先插卡後掃 QR」、「先掃 QR 後插卡」、「重複掃碼／送出」及「無診號問卷事後補填看診號（`updateDoctorMeta`）」自動合併同診別時段未結案卡片，並於 `doctor.js` 頭部顯示 `💳 HH:mm` 插卡徽章與合併即時重整。
+   - 新增 `revertShortConsultOrFinalize_()`：若進 `看診中` 不到 30 秒即被下一位叫號擠掉，自動退回 `待看診`／`初診待問` 並清除假開始時間，避免過號誤結案；GAS 部署更新至 **`@47`**。
+   - 建立護理師端 PowerShell WinForms GUI 腳本 `bridge/watch-checkin.ps1`（`FileShare.ReadWrite | Delete` ＋ `ByteOffset` 尾端續讀、UTF-8／Big5 自動解碼、TLS 1.2、嚴格略過 `IIDNO`、3 秒去重），整合一鍵開啟 `doctor.html`／`index.html`、暫停／恢復、縮至系統匣與關閉確認提醒（`啟動報到連動.bat` 無黑窗啟動）。
 
 
