@@ -419,6 +419,7 @@ function generateBlogGuide_(questionText, candidates, lang) {
     isVi
       ? "6. 若家長的問題中含有越南語文字，請在 translatedOtherDetail 提供精確的繁體中文翻譯；若無則留空字串。"
       : "6. translatedOtherDetail 請留空字串。",
+    "7. condensedNote（選填）：僅當【家長的問題與狀況】中的「其他狀況補充」超過約 160 字時，請將補充敘述濃縮為 140 字以內的繁體中文重點（保留關鍵症狀、用藥疑問與家長核心訴求，禁止腦補、禁止 Emoji、禁止重複日期或『看診／拿藥』等欄位）；若未超過 160 字請留空字串 \"\"。",
     "",
     `【家長的問題與狀況】\n${questionText || "（無）"}`,
     "",
@@ -436,6 +437,7 @@ function generateBlogGuide_(questionText, candidates, lang) {
         supportiveNote: { type: "STRING" },
         reEducativeNote: { type: "STRING" },
         translatedOtherDetail: { type: "STRING" },
+        condensedNote: { type: "STRING" },
         selectedUrls: {
           type: "ARRAY",
           items: { type: "STRING" },
@@ -448,6 +450,7 @@ function generateBlogGuide_(questionText, candidates, lang) {
         "supportiveNote",
         "reEducativeNote",
         "translatedOtherDetail",
+        "condensedNote",
         "selectedUrls",
       ],
     },
@@ -465,6 +468,7 @@ function generateBlogGuide_(questionText, candidates, lang) {
       parsed.reEducativeNote
     ),
     translatedOtherDetail: String(parsed.translatedOtherDetail || "").trim(),
+    condensedNote: String(parsed.condensedNote || "").trim(),
     selectedUrls: Array.isArray(parsed.selectedUrls)
       ? parsed.selectedUrls
       : [],
@@ -485,6 +489,7 @@ function handleFollowUpChat_(
         ? "Đã ghi nhận thông tin bổ sung cho bác sĩ. Khi vào khám bác sĩ sẽ trao đổi trực tiếp với bạn."
         : "已幫您把這段補充記錄下來，等一下進診間時醫師會親自為您說明與討論。",
       clinicalNote: "",
+      condensedNote: "",
       therapyNote: "",
       selectedUrls: [],
     };
@@ -535,6 +540,13 @@ function handleFollowUpChat_(
     "- 僅記錄「新出現的客觀事實、臨床疑問或整理出的核心需求」（10～35 字繁中，無中括號標籤、句尾不加句號）。",
     "- 若先前紀錄已提過該事件，只寫新增細節或擔心，勿重複事件名稱；純禮貌回應（好、謝謝）或無新資訊之閒聊請留空字串 \"\"。",
     "",
+    "【condensedNote 滾動濃縮規則】",
+    `- ${
+      ctx.hasCondensed || String(ctx.otherDetail || "").length > 130
+        ? "先前補充紀錄加上本輪新資訊已偏長，請務必整合【先前補充紀錄】與本輪新出現的 clinicalNote，產出 140 字以內的繁體中文滾動濃縮重點（保留關鍵症狀、用藥疑問與家長核心訴求，禁止腦補與 Emoji）；若本輪無新資訊且先前已有濃縮可留空字串 \"\"。"
+        : "若【先前補充紀錄】加上本輪新出現的 clinicalNote 總長度超過 160 字，請整合全部內容產出 140 字以內的繁體中文滾動濃縮重點（保留關鍵症狀、用藥疑問與家長核心訴求，禁止腦補與 Emoji）；若總長度未超過 160 字請留空字串 \"\"。"
+    }`,
+    "",
     ...(articlesBlock
       ? [
           "【supportiveNote 與 reEducativeNote 病歷草稿規則】",
@@ -561,6 +573,7 @@ function handleFollowUpChat_(
       properties: {
         reply: { type: "STRING" },
         clinicalNote: { type: "STRING" },
+        condensedNote: { type: "STRING" },
         supportiveNote: { type: "STRING" },
         reEducativeNote: { type: "STRING" },
         selectedUrls: {
@@ -571,6 +584,7 @@ function handleFollowUpChat_(
       required: [
         "reply",
         "clinicalNote",
+        "condensedNote",
         "supportiveNote",
         "reEducativeNote",
         "selectedUrls",
@@ -590,6 +604,7 @@ function handleFollowUpChat_(
         ? "Vất vả cho bạn rồi, hãy nghỉ ngơi một chút nhé. Tôi đã ghi lại thông tin này để bạn trao đổi trực tiếp với bác sĩ khi vào khám."
         : "辛苦了，先讓自己喘口氣。這段狀況已經先幫您記下來，等一下進診間時可以直接和醫師聊聊。",
       clinicalNote: isTrivial ? "" : message,
+      condensedNote: "",
       therapyNote: "",
       selectedUrls: [],
     };
@@ -604,6 +619,7 @@ function handleFollowUpChat_(
   return {
     reply: cleanReply,
     clinicalNote: String(parsed.clinicalNote || "").trim(),
+    condensedNote: String(parsed.condensedNote || "").trim(),
     therapyNote: combineTherapyNotes_(
       parsed.supportiveNote,
       parsed.reEducativeNote

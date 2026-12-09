@@ -345,7 +345,8 @@ function doPost(e) {
             .map((c) => c.title)
         : [];
       const noteForDoctor = chatRes.clinicalNote || "";
-      if (noteForDoctor || hasNewArticles) {
+      const condensedForDoctor = chatRes.condensedNote || "";
+      if (noteForDoctor || condensedForDoctor || hasNewArticles) {
         withSheetLock_(() => {
           const sheet = getOrCreateSheet_();
           updateRowOnFollowUp_(
@@ -353,7 +354,8 @@ function doPost(e) {
             targetId,
             noteForDoctor,
             hasNewArticles ? chatRes.therapyNote : "",
-            newTitles
+            newTitles,
+            condensedForDoctor
           );
         });
       }
@@ -443,13 +445,18 @@ function doPost(e) {
         ? aiGuide.therapyNote
         : "";
 
-    const otherDetailText =
+    const rawOtherDetail =
       lang === "vi" &&
       aiGuide &&
       aiGuide.translatedOtherDetail &&
       d.otherDetail
         ? `${d.otherDetail}（翻譯：${aiGuide.translatedOtherDetail}）`
         : d.otherDetail || "";
+    const initialCondensed =
+      rawOtherDetail.length > 160 && aiGuide && aiGuide.condensedNote
+        ? aiGuide.condensedNote
+        : "";
+    const otherDetailText = mergeOtherDetail_(rawOtherDetail, initialCondensed);
 
     const medDaysVal =
       d.medDays !== undefined &&

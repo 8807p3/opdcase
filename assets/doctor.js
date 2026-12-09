@@ -595,6 +595,16 @@
     return result + suffix;
   }
 
+  function splitOtherDetail(raw) {
+    const text = String(raw || "").trim();
+    if (!text) return { original: "", condensed: "" };
+    const match = text.match(/(?:^|\n)\[HIS濃縮\]\s*([\s\S]*)$/);
+    if (!match) return { original: text, condensed: "" };
+    const original = text.slice(0, match.index).trim();
+    const condensed = String(match[1] || "").trim();
+    return { original, condensed };
+  }
+
   function formatChartSummary(r, maxBytes = 0) {
     const clean = (s) => (maxBytes > 0 ? stripEmojisForHis(s) : String(s || ""));
     const headParts = [];
@@ -626,9 +636,11 @@
       headParts.push(baseStatus);
     }
 
-    const cleanedDetail = r.otherDetail
+    const detailParts = splitOtherDetail(r.otherDetail);
+    const detailSource = detailParts.condensed || detailParts.original;
+    const cleanedDetail = detailSource
       ? clean(
-          r.otherDetail
+          detailSource
             .replace(/\[(?:對話)?補充\]\s*|\[候診想法\]\s*/g, "")
             .split(/\n+/)
             .map((s) => s.trim().replace(/[。；，]+$/, ""))
@@ -1109,6 +1121,8 @@
         }
 
         const summaryText = isFirst ? "" : formatChartSummary(r);
+        const detailParts = isFirst ? { original: "", condensed: "" } : splitOtherDetail(r.otherDetail);
+        const hasCondensedRaw = Boolean(detailParts.condensed && detailParts.original);
 
         const bodyHtml = isFirst
           ? `<div style="color:#475569;font-size:0.9rem;">
@@ -1121,15 +1135,31 @@
                   : ""
               }
             </div>`
-          : `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-              <div style="flex:1;color:${
-                r.issues && r.issues.length > 0 ? "#9a3412" : "#1e293b"
-              };">${escapeHtml(summaryText)}</div>
+          : `<div>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                <div style="flex:1;color:${
+                  r.issues && r.issues.length > 0 ? "#9a3412" : "#1e293b"
+                };">${
+                  hasCondensedRaw
+                    ? `<span class="badge" style="margin-right:6px;background:#e0f2fe;color:#0369a1;font-size:0.72rem;padding:1px 6px;">AI濃縮</span>`
+                    : ""
+                }${escapeHtml(summaryText)}</div>
+                ${
+                  isDoctor
+                    ? `<button type="button" class="btn btn-secondary btn-sm copy-summary-btn" data-summary-id="${escapeHtml(
+                        r.id
+                      )}" style="width:auto;flex-shrink:0;padding:3px 10px;font-size:0.8rem;">複製</button>`
+                    : ""
+                }
+              </div>
               ${
-                isDoctor
-                  ? `<button type="button" class="btn btn-secondary btn-sm copy-summary-btn" data-summary-id="${escapeHtml(
-                      r.id
-                    )}" style="width:auto;flex-shrink:0;padding:3px 10px;font-size:0.8rem;">複製</button>`
+                hasCondensedRaw
+                  ? `<div style="margin-top:4px;">
+                      <button type="button" class="btn btn-quiet btn-sm toggle-raw-detail-btn" style="padding:1px 8px;font-size:0.74rem;">展開原文</button>
+                      <div class="raw-detail-box hidden" style="margin-top:6px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:0.82rem;color:#475569;white-space:pre-line;line-height:1.5;">${escapeHtml(
+                        detailParts.original
+                      )}</div>
+                    </div>`
                   : ""
               }
             </div>`;
@@ -1374,6 +1404,16 @@
       btn.addEventListener("click", () => {
         btn.disabled = true;
         deleteRecord(btn.dataset.id);
+      });
+    });
+
+    recordsList.querySelectorAll(".toggle-raw-detail-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const box = btn.nextElementSibling;
+        if (!box) return;
+        const isHidden = box.classList.toggle("hidden");
+        btn.textContent = isHidden ? "展開原文" : "收合原文";
       });
     });
 

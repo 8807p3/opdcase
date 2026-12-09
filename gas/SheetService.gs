@@ -362,26 +362,62 @@ function applyTransition_(sheet, rows, rowIdx0, targetStatus, nowMs, autoFinishO
   writeRowCells_(sheet, rowIdx0 + 1, updates);
 }
 
+function splitOtherDetail_(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { original: "", condensed: "" };
+  const match = text.match(/(?:^|\n)\[HIS濃縮\]\s*([\s\S]*)$/);
+  if (!match) return { original: text, condensed: "" };
+  const original = text.slice(0, match.index).trim();
+  const condensed = String(match[1] || "").trim();
+  return { original, condensed };
+}
+
+function mergeOtherDetail_(original, condensed) {
+  const orig = String(original || "").trim();
+  const cond = String(condensed || "")
+    .replace(/\[HIS濃縮\]\s*/g, "")
+    .trim();
+  if (!cond) return orig;
+  return orig ? `${orig}\n[HIS濃縮] ${cond}` : `[HIS濃縮] ${cond}`;
+}
+
 function getFollowUpContext_(sheet, targetId) {
   const rows = sheet.getDataRange().getValues();
   const idx = findRowIndexById_(rows, targetId);
-  if (idx === -1) return { issues: "", otherDetail: "", therapyNote: "" };
+  if (idx === -1) {
+    return { issues: "", otherDetail: "", hasCondensed: false, therapyNote: "" };
+  }
   const r = rows[idx];
+  const parsedDetail = splitOtherDetail_(r[COL.OTHER_DETAIL - 1]);
   return {
     issues: String(r[COL.ISSUES - 1] || "").trim(),
-    otherDetail: String(r[COL.OTHER_DETAIL - 1] || "").trim(),
+    otherDetail: parsedDetail.original,
+    hasCondensed: Boolean(parsedDetail.condensed),
     therapyNote: String(r[COL.THERAPY_NOTE - 1] || "").trim(),
   };
 }
 
-function updateRowOnFollowUp_(sheet, targetId, noteText, newTherapyNote, newTitles) {
+function updateRowOnFollowUp_(
+  sheet,
+  targetId,
+  noteText,
+  newTherapyNote,
+  newTitles,
+  newCondensedNote
+) {
   const rows = sheet.getDataRange().getValues();
   const idx = findRowIndexById_(rows, targetId);
   if (idx === -1) return;
 
-  if (noteText) {
-    const existing = String(rows[idx][COL.OTHER_DETAIL - 1] || "").trim();
-    const updated = existing ? `${existing}\n${noteText}` : noteText;
+  if (noteText || newCondensedNote) {
+    const parsedDetail = splitOtherDetail_(rows[idx][COL.OTHER_DETAIL - 1]);
+    const nextOriginal = noteText
+      ? parsedDetail.original
+        ? `${parsedDetail.original}\n${noteText}`
+        : noteText
+      : parsedDetail.original;
+    const nextCondensed = newCondensedNote || parsedDetail.condensed;
+    const updated = mergeOtherDetail_(nextOriginal, nextCondensed);
     sheet.getRange(idx + 1, COL.OTHER_DETAIL).setValue(updated);
   }
   if (newTherapyNote) {
