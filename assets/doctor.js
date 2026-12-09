@@ -546,46 +546,141 @@
     return `${rocY}${mm}${dd}`;
   }
 
-  function formatChartSummary(r) {
-    const parts = [];
+  const HIS_SUMMARY_MAX_BYTES = 500;
+
+  function stripEmojisForHis(str) {
+    return String(str || "")
+      .replace(
+        /[\u{10000}-\u{10FFFF}\u2600-\u27BF\u231A-\u231B\u23E9-\u23FA\u25AA-\u25AB\u25B6\u25C0\u25FB-\u25FE\u2B50\u2B55\uFE00-\uFE0F\u200D\u20E3]/gu,
+        ""
+      )
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/\s+([,，。；：、])/g, "$1")
+      .trim();
+  }
+
+  function getBig5ByteLength(str) {
+    let bytes = 0;
+    for (const ch of String(str || "")) {
+      bytes += ch.codePointAt(0) <= 0x7f ? 1 : 2;
+    }
+    return bytes;
+  }
+
+  function truncateBig5ByBytes(str, maxBytes, suffix = "…") {
+    const text = String(str || "");
+    if (maxBytes <= 0) return "";
+    if (getBig5ByteLength(text) <= maxBytes) return text;
+    const suffixBytes = getBig5ByteLength(suffix);
+    if (maxBytes <= suffixBytes) {
+      let cut = "";
+      let used = 0;
+      for (const ch of text) {
+        const b = ch.codePointAt(0) <= 0x7f ? 1 : 2;
+        if (used + b > maxBytes) break;
+        cut += ch;
+        used += b;
+      }
+      return cut;
+    }
+    const limit = maxBytes - suffixBytes;
+    let result = "";
+    let used = 0;
+    for (const ch of text) {
+      const chBytes = ch.codePointAt(0) <= 0x7f ? 1 : 2;
+      if (used + chBytes > limit) break;
+      result += ch;
+      used += chBytes;
+    }
+    return result + suffix;
+  }
+
+  function formatChartSummary(r, maxBytes = 0) {
+    const clean = (s) => (maxBytes > 0 ? stripEmojisForHis(s) : String(s || ""));
+    const headParts = [];
     if (r.parent) {
-      parts.push(r.parent === "獨自前來" ? "獨自前來" : `${r.parent}陪同`);
+      const p = clean(r.parent);
+      if (p) headParts.push(p === "獨自前來" ? "獨自前來" : `${p}陪同`);
     }
-    const medText = formatHolidayMed(r.q2);
-    if (medText) parts.push(medText);
+    const medText = clean(formatHolidayMed(r.q2));
+    if (medText) headParts.push(medText);
 
-    const medDays = String(r.medDays ?? "").trim();
+    const medDays = clean(String(r.medDays ?? "").trim());
     if (medDays) {
-      parts.push(`剩餘 ${medDays} 天藥物`);
+      headParts.push(`剩餘 ${medDays} 天藥物`);
     }
 
-    const baseStatus =
+    const rawStatus =
       r.recentStatus === "表現不錯！狀況穩定"
         ? "近期狀況穩定"
         : r.recentStatus === "狀況仍不穩定"
         ? "近期狀況仍不穩定"
         : r.recentStatus || "";
+    const baseStatus = clean(rawStatus);
     if (r.issues && r.issues.length > 0) {
-      const issueStr = r.issues.join("、");
-      parts.push(baseStatus ? `${baseStatus}（${issueStr}）` : issueStr);
+      const issueStr = r.issues.map(clean).filter(Boolean).join("、");
+      if (baseStatus && issueStr) headParts.push(`${baseStatus}（${issueStr}）`);
+      else if (issueStr) headParts.push(issueStr);
+      else if (baseStatus) headParts.push(baseStatus);
     } else if (baseStatus) {
-      parts.push(baseStatus);
+      headParts.push(baseStatus);
     }
 
-    if (r.otherDetail) {
-      const cleanedDetail = r.otherDetail
-        .replace(/\[(?:對話)?補充\]\s*|\[候診想法\]\s*/g, "")
-        .split(/\n+/)
-        .map((s) => s.trim().replace(/[。；，]+$/, ""))
-        .filter(Boolean)
-        .join("；");
-      if (cleanedDetail) parts.push(cleanedDetail);
-    }
+    const cleanedDetail = r.otherDetail
+      ? clean(
+          r.otherDetail
+            .replace(/\[(?:對話)?補充\]\s*|\[候診想法\]\s*/g, "")
+            .split(/\n+/)
+            .map((s) => s.trim().replace(/[。；，]+$/, ""))
+            .filter(Boolean)
+            .join("；")
+        )
+      : "";
+
+    const tailParts = [];
     if (r.certDetail) {
-      parts.push(`評估／診斷證明：${r.certDetail}`);
+      const cert = clean(r.certDetail);
+      if (cert) tailParts.push(`評估／診斷證明：${cert}`);
     }
+
     const rocDate = getRocDateStr(r.date);
-    return parts.length ? `${rocDate} ${parts.join(", ")}` : rocDate;
+    const buildText = (detailStr) => {
+      const allParts = [...headParts];
+      if (detailStr) allParts.push(detailStr);
+      allParts.push(...tailParts);
+      return allParts.length ? `${rocDate} ${allParts.join(", ")}` : rocDate;
+    };
+
+    const fullText = buildText(cleanedDetail);
+    if (!maxBytes || getBig5ByteLength(fullText) <= maxBytes) {
+      return fullText;
+    }
+
+    // 超出 Big5 上限時優先保留結構化欄位（用藥／近期狀況／證明），僅精簡補充長文
+    if (cleanedDetail) {
+      const withoutDetail = buildText("");
+      const sepBytes = headParts.length || tailParts.length ? 2 : 1; // ", " 或 " "
+      const budget = maxBytes - getBig5ByteLength(withoutDetail) - sepBytes;
+      if (budget > getBig5ByteLength("…")) {
+        const trimmedDetail = truncateBig5ByBytes(cleanedDetail, budget, "…");
+        const combined = buildText(trimmedDetail);
+        if (getBig5ByteLength(combined) <= maxBytes) {
+          return combined;
+        }
+      }
+      if (getBig5ByteLength(withoutDetail) <= maxBytes) {
+        return withoutDetail;
+      }
+    }
+
+    return truncateBig5ByBytes(fullText, maxBytes, "…");
+  }
+
+  function formatRecommendedText(r) {
+    if (!r.recommendedTitles || r.recommendedTitles.length === 0) return "";
+    return `${getRocDateStr(r.date)}-已推薦衛教文章：${r.recommendedTitles.join(
+      " ／ "
+    )}`;
   }
 
   function parseDualTherapyNote(raw) {
@@ -605,10 +700,16 @@
     return { isDual: false, single: text };
   }
 
-  async function copyWithFeedback(btn, text, defaultLabel, fallbackPrompt) {
+  async function copyWithFeedback(
+    btn,
+    text,
+    defaultLabel,
+    fallbackPrompt,
+    successLabel = "已複製！"
+  ) {
     try {
       await navigator.clipboard.writeText(text);
-      btn.textContent = "已複製！";
+      btn.textContent = successLabel;
       setTimeout(() => (btn.textContent = defaultLabel), 1500);
     } catch (err) {
       prompt(fallbackPrompt, text);
@@ -1216,11 +1317,14 @@
               isDoctor &&
               r.recommendedTitles &&
               r.recommendedTitles.length > 0
-                ? `<div style="color:#64748b;font-size:0.84rem;margin-top:4px;">${escapeHtml(
-                    getRocDateStr(r.date)
-                  )}-已推薦衛教文章：${r.recommendedTitles
-                    .map(escapeHtml)
-                    .join(" ／ ")}</div>`
+                ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:4px;">
+                    <div style="flex:1;color:#64748b;font-size:0.84rem;">${escapeHtml(
+                      formatRecommendedText(r)
+                    )}</div>
+                    <button type="button" class="btn btn-quiet btn-sm copy-recommended-btn" data-rec-id="${escapeHtml(
+                      r.id
+                    )}" style="width:auto;flex-shrink:0;padding:2px 8px;font-size:0.78rem;">複製</button>
+                  </div>`
                 : ""
             }
             ${therapyBoxHtml}
@@ -1268,11 +1372,32 @@
           (item) => item.id === btn.dataset.summaryId
         );
         if (!rec) return;
+        const fullText = formatChartSummary(rec);
+        const textToCopy = formatChartSummary(rec, HIS_SUMMARY_MAX_BYTES);
+        const wasTrimmed = textToCopy !== fullText;
         copyWithFeedback(
           btn,
-          formatChartSummary(rec),
+          textToCopy,
           "複製",
-          "請手動複製看診摘要："
+          "請手動複製看診摘要：",
+          wasTrimmed ? "已精簡(500B)複製！" : "已複製！"
+        );
+      });
+    });
+
+    recordsList.querySelectorAll(".copy-recommended-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = currentRecords.find(
+          (item) => item.id === btn.dataset.recId
+        );
+        if (!rec) return;
+        const text = stripEmojisForHis(formatRecommendedText(rec));
+        if (!text) return;
+        copyWithFeedback(
+          btn,
+          text,
+          "複製",
+          "請手動複製已推薦衛教文章："
         );
       });
     });
@@ -1344,7 +1469,7 @@
         const defaultLabel = btn.dataset.defaultLabel || "複製紀錄";
         copyWithFeedback(
           btn,
-          textToCopy,
+          stripEmojisForHis(textToCopy),
           defaultLabel,
           "請手動複製心理治療紀錄："
         );

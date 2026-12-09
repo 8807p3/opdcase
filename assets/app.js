@@ -442,7 +442,7 @@
     const rawCertDetail = certDetailInput.value.trim();
     const hasPaperForm = Boolean(paperFormCheckbox && paperFormCheckbox.checked);
     const certParts = [];
-    if (hasPaperForm) certParts.push("📋 有帶紙本問卷需計分");
+    if (hasPaperForm) certParts.push("有帶紙本問卷需計分");
     if (rawNeedCert) certParts.push(rawCertDetail || "需要評估/診斷證明");
     const needCert = rawNeedCert || hasPaperForm;
     const certDetail = certParts.join("；");
