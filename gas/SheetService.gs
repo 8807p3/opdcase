@@ -498,7 +498,27 @@ function isBridgePlaceholder_(visitType) {
   return visitType === "插卡報到" || visitType === "叫號建卡";
 }
 
-function findActiveRowByQueueOrder_(rows, dateStr, kseq, sessionSlot, onlyPlaceholder, excludeIdx0) {
+function normalizePersonName_(name) {
+  return String(name || "")
+    .replace(/[\s\u3000]+/g, "")
+    .toLowerCase();
+}
+
+function isNameConflict_(nameA, nameB) {
+  const a = normalizePersonName_(nameA);
+  const b = normalizePersonName_(nameB);
+  return Boolean(a && b && a !== b);
+}
+
+function findActiveRowByQueueOrder_(
+  rows,
+  dateStr,
+  kseq,
+  sessionSlot,
+  onlyPlaceholder,
+  excludeIdx0,
+  candidateName
+) {
   if (!kseq || kseq >= 999999) return -1;
   for (let i = rows.length - 1; i >= 1; i--) {
     if (excludeIdx0 !== undefined && i === excludeIdx0) continue;
@@ -510,6 +530,9 @@ function findActiveRowByQueueOrder_(rows, dateStr, kseq, sessionSlot, onlyPlaceh
     if (qOrder !== kseq) continue;
     const vType = String(r[COL.VISIT_TYPE - 1] || "");
     if (onlyPlaceholder && !isBridgePlaceholder_(vType)) continue;
+    if (candidateName && isNameConflict_(r[COL.CHILD_NAME - 1], candidateName)) {
+      continue;
+    }
     if (sessionSlot) {
       const rowSlot = getSessionSlot_(formatCellTime_(r[COL.SUBMIT_TIME - 1]));
       if (rowSlot && rowSlot !== sessionSlot) continue;
@@ -517,6 +540,40 @@ function findActiveRowByQueueOrder_(rows, dateStr, kseq, sessionSlot, onlyPlaceh
     return i;
   }
   return -1;
+}
+
+function findActiveRowByName_(rows, dateStr, candidateName, sessionSlot, kseq) {
+  const norm = normalizePersonName_(candidateName);
+  if (!norm) return -1;
+  for (let i = rows.length - 1; i >= 1; i--) {
+    const r = rows[i];
+    if (formatCellDate_(r[COL.DATE - 1]) !== dateStr) continue;
+    const status = String(r[COL.STATUS - 1] || "");
+    if (status === "已看診") continue;
+    if (normalizePersonName_(r[COL.CHILD_NAME - 1]) !== norm) continue;
+    const rowQOrder = Number(r[COL.QUEUE_ORDER - 1]) || 999999;
+    if (kseq < 999999 && rowQOrder < 999999 && rowQOrder !== kseq) continue;
+    if (sessionSlot) {
+      const rowSlot = getSessionSlot_(formatCellTime_(r[COL.SUBMIT_TIME - 1]));
+      if (rowSlot && rowSlot !== sessionSlot) continue;
+    }
+    return i;
+  }
+  return -1;
+}
+
+function findBestMergeTargetRow_(rows, dateStr, kseq, sessionSlot, candidateName) {
+  const byQueue = findActiveRowByQueueOrder_(
+    rows,
+    dateStr,
+    kseq,
+    sessionSlot,
+    false,
+    undefined,
+    candidateName
+  );
+  if (byQueue !== -1) return byQueue;
+  return findActiveRowByName_(rows, dateStr, candidateName, sessionSlot, kseq);
 }
 
 function revertShortConsultOrFinalize_(sheet, rowIdx0, rowArr, nowMs) {
@@ -616,6 +673,14 @@ function mergeSubmittedRow_(sheet, rowIdx0, rowArr, params, nowMs) {
     }
   } else {
     // 已有問卷（重複掃碼／重複送出）：保留原本狀態與時間，僅補齊或疊加新內容
+    const existingQOrder = Number(rowArr[COL.QUEUE_ORDER - 1]) || 999999;
+    if (
+      params.visitNo &&
+      (existingQOrder >= 999999 || !String(rowArr[COL.VISIT_NO - 1] || "").trim())
+    ) {
+      updates[COL.VISIT_NO] = params.visitNo;
+      updates[COL.QUEUE_ORDER] = parseQueueOrder_(params.visitNo);
+    }
     if (params.childName && !rowArr[COL.CHILD_NAME - 1]) {
       updates[COL.CHILD_NAME] = params.childName;
     }
@@ -662,6 +727,118 @@ function mergeSubmittedRow_(sheet, rowIdx0, rowArr, params, nowMs) {
 
   writeRowCells_(sheet, rowNum, updates);
   return { id: String(rowArr[COL.ID - 1] || ""), merged: true };
+}
+
+function mergeRecordsByIds_(sheet, keepId, dropIds) {
+  const rows = sheet.getDataRange().getValues();
+  const keepIdx0 = findRowIndexById_(rows, keepId);
+  if (keepIdx0 === -1) return { ok: false, error: "找不到要保留的紀錄" };
+
+  const keepRow = rows[keepIdx0].slice();
+  const dropIndices = [];
+  (dropIds || []).forEach((dId) => {
+    const idStr = String(dId || "");
+    if (!idStr || idStr === keepId) return;
+    const idx0 = findRowIndexById_(rows, idStr);
+    if (idx0 !== -1 && dropIndices.indexOf(idx0) === -1) {
+      dropIndices.push(idx0);
+    }
+  });
+  if (dropIndices.length === 0) {
+    return { ok: false, error: "找不到可合併的重複紀錄" };
+  }
+
+  dropIndices.forEach((idx0) => {
+    const src = rows[idx0];
+    const keepQOrder = Number(keepRow[COL.QUEUE_ORDER - 1]) || 999999;
+    const srcQOrder = Number(src[COL.QUEUE_ORDER - 1]) || 999999;
+    if (keepQOrder >= 999999 && srcQOrder < 999999) {
+      keepRow[COL.VISIT_NO - 1] = src[COL.VISIT_NO - 1];
+      keepRow[COL.QUEUE_ORDER - 1] = src[COL.QUEUE_ORDER - 1];
+    }
+    if (!String(keepRow[COL.CHILD_NAME - 1] || "").trim() && src[COL.CHILD_NAME - 1]) {
+      keepRow[COL.CHILD_NAME - 1] = src[COL.CHILD_NAME - 1];
+    }
+    keepRow[COL.PARENT - 1] = unionDelimitedList_(
+      keepRow[COL.PARENT - 1],
+      src[COL.PARENT - 1],
+      "、"
+    );
+    if (!keepRow[COL.Q1 - 1] && src[COL.Q1 - 1]) keepRow[COL.Q1 - 1] = src[COL.Q1 - 1];
+    if (!keepRow[COL.Q2 - 1] && src[COL.Q2 - 1]) keepRow[COL.Q2 - 1] = src[COL.Q2 - 1];
+    if (keepRow[COL.MED_DAYS - 1] === "" && src[COL.MED_DAYS - 1] !== "") {
+      keepRow[COL.MED_DAYS - 1] = src[COL.MED_DAYS - 1];
+    }
+    if (src[COL.RECENT_STATUS - 1] && String(src[COL.RECENT_STATUS - 1]).indexOf("不穩定") !== -1) {
+      keepRow[COL.RECENT_STATUS - 1] = src[COL.RECENT_STATUS - 1];
+    }
+    keepRow[COL.ISSUES - 1] = unionDelimitedList_(
+      keepRow[COL.ISSUES - 1],
+      src[COL.ISSUES - 1],
+      "；"
+    );
+    const keepOther = splitOtherDetail_(keepRow[COL.OTHER_DETAIL - 1]);
+    const srcOther = splitOtherDetail_(src[COL.OTHER_DETAIL - 1]);
+    let mergedOriginal = keepOther.original;
+    if (srcOther.original && keepOther.original !== srcOther.original) {
+      mergedOriginal = keepOther.original
+        ? `${keepOther.original}\n${srcOther.original}`
+        : srcOther.original;
+    }
+    keepRow[COL.OTHER_DETAIL - 1] = mergeOtherDetail_(
+      mergedOriginal,
+      srcOther.condensed || keepOther.condensed
+    );
+    keepRow[COL.CERT_DETAIL - 1] = unionDelimitedList_(
+      keepRow[COL.CERT_DETAIL - 1],
+      src[COL.CERT_DETAIL - 1],
+      "；"
+    );
+    if (!keepRow[COL.THERAPY_NOTE - 1] && src[COL.THERAPY_NOTE - 1]) {
+      keepRow[COL.THERAPY_NOTE - 1] = src[COL.THERAPY_NOTE - 1];
+    }
+    keepRow[COL.REC_TITLES - 1] = unionDelimitedList_(
+      keepRow[COL.REC_TITLES - 1],
+      src[COL.REC_TITLES - 1],
+      "；"
+    );
+    keepRow[COL.DOCTOR_TAGS - 1] = unionDelimitedList_(
+      keepRow[COL.DOCTOR_TAGS - 1],
+      src[COL.DOCTOR_TAGS - 1],
+      "、"
+    );
+  });
+
+  const updates = {};
+  [
+    COL.VISIT_NO,
+    COL.QUEUE_ORDER,
+    COL.CHILD_NAME,
+    COL.PARENT,
+    COL.Q1,
+    COL.Q2,
+    COL.MED_DAYS,
+    COL.RECENT_STATUS,
+    COL.ISSUES,
+    COL.OTHER_DETAIL,
+    COL.CERT_DETAIL,
+    COL.THERAPY_NOTE,
+    COL.REC_TITLES,
+    COL.DOCTOR_TAGS,
+  ].forEach((colNum) => {
+    updates[colNum] = keepRow[colNum - 1];
+  });
+  writeRowCells_(sheet, keepIdx0 + 1, updates);
+
+  // 由下往上刪除重複列，避免列號位移
+  dropIndices
+    .slice()
+    .sort((a, b) => b - a)
+    .forEach((idx0) => {
+      sheet.deleteRow(idx0 + 1);
+    });
+
+  return { ok: true, keepId: keepId, mergedCount: dropIndices.length };
 }
 
 function handleCheckinBridge_(sheet, eventType, kseq, eventTime, nowMs) {

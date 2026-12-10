@@ -154,6 +154,17 @@
     return /^\d+$/.test(v) ? `${v}號` : v;
   }
 
+  function normalizeNameKey(name) {
+    return String(name || "")
+      .replace(/[\s\u3000]+/g, "")
+      .toLowerCase();
+  }
+
+  function parseQueueNum(visitNo) {
+    const m = String(visitNo || "").match(/\d+/);
+    return m ? Number(m[0]) : 999999;
+  }
+
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -1134,10 +1145,53 @@
 
     const isDoctor = currentRole === "doctor";
 
+    const activeRecordsAll = currentRecords.filter((x) => x.status !== "已看診");
+    const activeQueueNamesMap = new Map();
+    const activeNameIdsMap = new Map();
+    activeRecordsAll.forEach((x) => {
+      const qNum = parseQueueNum(x.visitNo);
+      const nKey = normalizeNameKey(x.childName);
+      if (qNum < 999999 && nKey) {
+        if (!activeQueueNamesMap.has(qNum)) {
+          activeQueueNamesMap.set(qNum, new Set());
+        }
+        activeQueueNamesMap.get(qNum).add(nKey);
+      }
+      if (nKey) {
+        if (!activeNameIdsMap.has(nKey)) {
+          activeNameIdsMap.set(nKey, []);
+        }
+        activeNameIdsMap.get(nKey).push(x.id);
+      }
+    });
+
     recordsList.innerHTML = list
       .map((r) => {
         const meta = getStatusMeta(r);
         const isFirst = String(r.visitType || "").startsWith("初診");
+        const rQueueNum = parseQueueNum(r.visitNo);
+        const rNameKey = normalizeNameKey(r.childName);
+        const hasQueueNameConflict =
+          r.status !== "已看診" &&
+          rQueueNum < 999999 &&
+          activeQueueNamesMap.has(rQueueNum) &&
+          activeQueueNamesMap.get(rQueueNum).size > 1;
+        const sameNamePeerIds =
+          r.status !== "已看診" && rNameKey && activeNameIdsMap.has(rNameKey)
+            ? activeNameIdsMap.get(rNameKey).filter((id) => id !== r.id)
+            : [];
+        const mergeTargetOptions =
+          editingPatientId === r.id
+            ? activeRecordsAll
+                .filter((x) => x.id !== r.id)
+                .map(
+                  (x) =>
+                    `<option value="${escapeHtml(x.id)}">${escapeHtml(
+                      [x.visitNo, x.childName].filter(Boolean).join(" ") || "未填姓名"
+                    )}</option>`
+                )
+                .join("")
+            : "";
         const displayTitle =
           [r.visitNo, r.childName].filter(Boolean).join(" ") || "未填姓名";
         const isVi = r.lang === "vi";
@@ -1395,6 +1449,19 @@
                         <button type="button" class="btn btn-quiet btn-sm cancel-patient-edit-btn" data-cancel-edit-id="${escapeHtml(
                           r.id
                         )}" style="width:auto;padding:3px 8px;font-size:0.78rem;">取消</button>
+                        ${
+                          mergeTargetOptions
+                            ? `<select class="merge-target-select" data-merge-src="${escapeHtml(
+                                r.id
+                              )}" style="width:auto;max-width:140px;padding:3px 6px;font-size:0.78rem;">
+                                <option value="">併入其他筆…</option>
+                                ${mergeTargetOptions}
+                              </select>
+                              <button type="button" class="btn btn-secondary btn-sm merge-into-btn" data-merge-src="${escapeHtml(
+                                r.id
+                              )}" style="width:auto;padding:3px 8px;font-size:0.78rem;">併入</button>`
+                            : ""
+                        }
                       </span>`
                     : `<span class="patient-name">${escapeHtml(
                         displayTitle
@@ -1431,6 +1498,22 @@
                 ${
                   hasPaperForm
                     ? `<span class="badge" style="margin-left:4px;background:#f8f4e8;color:#856404;font-weight:600;font-size:0.72rem;padding:2px 7px;">📋 交問卷</span>`
+                    : ""
+                }
+                ${
+                  hasQueueNameConflict
+                    ? `<span class="badge badge-danger" style="margin-left:4px;" title="有另一位不同姓名的個案填了相同看診號，請核對">⚠️ 同診號不同姓名</span>`
+                    : ""
+                }
+                ${
+                  sameNamePeerIds.length > 0
+                    ? `<button type="button" class="btn btn-secondary btn-sm merge-same-name-btn" data-keep-id="${escapeHtml(
+                        r.id
+                      )}" data-drop-ids="${escapeHtml(
+                        sameNamePeerIds.join(",")
+                      )}" style="width:auto;margin-left:6px;padding:2px 8px;font-size:0.74rem;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;" title="將同姓名的重複紀錄合併進此筆">🔗 合併重複(${
+                        sameNamePeerIds.length
+                      })</button>`
                     : ""
                 }
                 ${compactActiveTagsHtml}
@@ -1713,6 +1796,42 @@
       });
     });
 
+    recordsList.querySelectorAll(".merge-same-name-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const keepId = btn.dataset.keepId;
+        const dropIds = (btn.dataset.dropIds || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (!keepId || dropIds.length === 0) return;
+        if (
+          !confirm(
+            `確定要將另外 ${dropIds.length} 筆同姓名的重複紀錄合併進這張卡片嗎？（合併後重複列會移除）`
+          )
+        ) {
+          return;
+        }
+        mergeRecords(keepId, dropIds, btn);
+      });
+    });
+
+    recordsList.querySelectorAll(".merge-into-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const srcId = btn.dataset.mergeSrc;
+        const sel = recordsList.querySelector(
+          `.merge-target-select[data-merge-src="${srcId}"]`
+        );
+        const keepId = sel ? sel.value : "";
+        if (!keepId) {
+          alert("請先選擇要併入的目標紀錄");
+          return;
+        }
+        if (!confirm("確定將此筆內容併入選定的紀錄並移除此筆嗎？")) return;
+        editingPatientId = "";
+        mergeRecords(keepId, [srcId], btn);
+      });
+    });
+
     recordsList.querySelectorAll(".patient-edit-input").forEach((inp) => {
       inp.addEventListener("keydown", (e) => {
         const id = inp.dataset.editVno || inp.dataset.editName;
@@ -1729,6 +1848,33 @@
         }
       });
     });
+  }
+
+  async function mergeRecords(keepId, dropIds, btnEl) {
+    const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
+    if (!gasUrl) return;
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "合併中…";
+    }
+    mutationEpoch++;
+    try {
+      const json = await doctorPost(
+        { action: "mergeRecords", keepId, dropIds },
+        15000
+      );
+      if (!json.ok) throw new Error(json.error || "合併失敗");
+      mutationEpoch++;
+      applyServerState(json);
+    } catch (err) {
+      if (err.message !== "unauthorized") {
+        alert("合併紀錄失敗：" + err.message);
+      }
+      if (btnEl) {
+        btnEl.disabled = false;
+        renderRecords();
+      }
+    }
   }
 
   async function setClinicState(nextOpen, nextType) {

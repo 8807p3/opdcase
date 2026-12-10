@@ -185,6 +185,18 @@ function doPost(e) {
       return jsonResponse_({ ok: true, firstVisitMode: nextMode });
     }
 
+    if (payload.action === "mergeRecords") {
+      const authErr = requireDoctorAuth_(payload.pin);
+      if (authErr) return authErr;
+      const keepId = String(payload.keepId || "");
+      const dropIds = Array.isArray(payload.dropIds) ? payload.dropIds : [];
+      const res = withSheetLock_(() =>
+        mergeRecordsByIds_(getOrCreateSheet_(), keepId, dropIds)
+      );
+      if (!res.ok) return jsonResponse_(res);
+      return getRecordsResponse_(payload.date);
+    }
+
     if (
       payload.action === "transitionStatus" ||
       payload.action === "markDone"
@@ -469,7 +481,7 @@ function doPost(e) {
       const finalId = withSheetLock_(() => {
         const sheet = getOrCreateSheet_();
         const kseq = parseQueueOrder_(rowParams.visitNo);
-        if (kseq < 999999) {
+        if (kseq < 999999 || normalizePersonName_(rowParams.childName)) {
           const rows = sheet.getDataRange().getValues();
           const dateStr = Utilities.formatDate(
             new Date(nowMs),
@@ -477,12 +489,12 @@ function doPost(e) {
             "yyyy-MM-dd"
           );
           const sessionSlot = getSessionSlot_(formatHms_(nowMs));
-          const existingIdx = findActiveRowByQueueOrder_(
+          const existingIdx = findBestMergeTargetRow_(
             rows,
             dateStr,
             kseq,
             sessionSlot,
-            false
+            rowParams.childName
           );
           if (existingIdx !== -1) {
             return mergeSubmittedRow_(
@@ -592,7 +604,7 @@ function doPost(e) {
     const finalId = withSheetLock_(() => {
       const sheet = getOrCreateSheet_();
       const kseq = parseQueueOrder_(rowParams.visitNo);
-      if (kseq < 999999) {
+      if (kseq < 999999 || normalizePersonName_(rowParams.childName)) {
         const rows = sheet.getDataRange().getValues();
         const dateStr = Utilities.formatDate(
           new Date(nowMs),
@@ -600,12 +612,12 @@ function doPost(e) {
           "yyyy-MM-dd"
         );
         const sessionSlot = getSessionSlot_(formatHms_(nowMs));
-        const existingIdx = findActiveRowByQueueOrder_(
+        const existingIdx = findBestMergeTargetRow_(
           rows,
           dateStr,
           kseq,
           sessionSlot,
-          false
+          rowParams.childName
         );
         if (existingIdx !== -1) {
           return mergeSubmittedRow_(
