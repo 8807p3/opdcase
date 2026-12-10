@@ -1154,31 +1154,43 @@
                   <strong style="color:#16535a;font-size:0.86rem;">📋 初診病歷整理</strong>
                   ${
                     isDoctor
-                      ? `<div style="display:flex;gap:4px;flex-wrap:wrap;">
-                          ${firstSmdf.fields
-                            .map(
-                              (f) =>
-                                `<button type="button" class="btn btn-quiet btn-sm copy-smdf-btn" data-smdf-id="${escapeHtml(
-                                  r.id
-                                )}" data-smdf-key="${escapeHtml(
-                                  f.key
-                                )}" data-default-label="複製 ${escapeHtml(
-                                  f.key
-                                )}" style="padding:2px 7px;font-size:0.75rem;">複製 ${escapeHtml(
-                                  f.key
-                                )}</button>`
-                            )
-                            .join("")}
-                          <button type="button" class="btn btn-quiet btn-sm copy-smdf-btn" data-smdf-id="${escapeHtml(
-                            r.id
-                          )}" data-smdf-key="ALL" data-default-label="複製全部" style="padding:2px 7px;font-size:0.75rem;">複製全部</button>
-                        </div>`
+                      ? `<button type="button" class="btn btn-quiet btn-sm copy-smdf-btn" data-smdf-id="${escapeHtml(
+                          r.id
+                        )}" data-smdf-key="ALL" data-default-label="複製全部" style="padding:2px 8px;font-size:0.75rem;">複製全部</button>`
                       : ""
                   }
                 </div>
-                <div style="white-space:pre-line;font-size:0.86rem;color:#334155;line-height:1.55;">${escapeHtml(
-                  firstSmdf.full
-                )}</div>
+                ${
+                  firstSmdf.fields.length > 0
+                    ? `<div style="display:grid;gap:6px;">
+                        ${firstSmdf.fields
+                          .map(
+                            (f) =>
+                              `<div style="display:flex;align-items:flex-start;gap:8px;">
+                                ${
+                                  isDoctor
+                                    ? `<button type="button" class="btn btn-quiet btn-sm copy-smdf-btn" data-smdf-id="${escapeHtml(
+                                        r.id
+                                      )}" data-smdf-key="${escapeHtml(
+                                        f.key
+                                      )}" data-default-label="複製 ${escapeHtml(
+                                        f.key
+                                      )}" style="width:auto;flex-shrink:0;min-width:56px;padding:2px 7px;font-size:0.74rem;margin-top:2px;">複製 ${escapeHtml(
+                                        f.key
+                                      )}</button>`
+                                    : ""
+                                }
+                                <div style="flex:1;font-size:0.86rem;color:#334155;line-height:1.55;">${escapeHtml(
+                                  f.line
+                                )}</div>
+                              </div>`
+                          )
+                          .join("")}
+                      </div>`
+                    : `<div style="white-space:pre-line;font-size:0.86rem;color:#334155;line-height:1.55;">${escapeHtml(
+                        firstSmdf.full
+                      )}</div>`
+                }
               </div>`
             : "";
 
