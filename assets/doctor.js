@@ -705,9 +705,11 @@
       const m = trimmed.match(/^(S|M|D|F|O1|O2)\s*[:：]\s*(.+)$/i);
       if (m) {
         const key = m[1].toUpperCase();
-        fields.push({ key, line: `${key}: ${m[2].trim()}` });
+        const content = m[2].trim();
+        fields.push({ key, line: `${key}: ${content}`, content });
       } else if (fields.length > 0) {
         fields[fields.length - 1].line += ` ${trimmed}`;
+        fields[fields.length - 1].content += ` ${trimmed}`;
       }
     });
     return { full: text, fields };
@@ -1181,7 +1183,7 @@
                                     : ""
                                 }
                                 <div style="flex:1;font-size:0.86rem;color:#334155;line-height:1.55;">${escapeHtml(
-                                  f.line
+                                  isDoctor ? f.content : f.line
                                 )}</div>
                               </div>`
                           )
@@ -1604,7 +1606,7 @@
         }
         const field = parsed.fields.find((f) => f.key === key);
         if (!field) return;
-        const cleaned = stripEmojisForHis(field.line);
+        const cleaned = stripEmojisForHis(field.content);
         const textToCopy = truncateBig5ByBytes(cleaned, HIS_SUMMARY_MAX_BYTES);
         const wasTrimmed = textToCopy !== cleaned;
         copyWithFeedback(
