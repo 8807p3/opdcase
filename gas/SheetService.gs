@@ -791,3 +791,49 @@ function mergePlaceholderOnVisitNoEdit_(sheet, rows, targetIdx0, newVisitNo, now
   return true;
 }
 
+function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs) {
+  const rows = sheet.getDataRange().getValues();
+  const todayStr = Utilities.formatDate(
+    new Date(nowMs),
+    "Asia/Taipei",
+    "yyyy-MM-dd"
+  );
+  const targetOrder = parseQueueOrder_(visitNo);
+  const targetName = String(childName || "").trim();
+  if (targetOrder >= 999999 && !targetName) {
+    return { matched: false, reason: "缺少看診號與姓名" };
+  }
+
+  let matchedIdx = -1;
+  let fallbackIdx = -1;
+  for (let i = rows.length - 1; i >= 1; i--) {
+    const rowDate = formatCellDate_(rows[i][COL.DATE - 1]);
+    if (rowDate !== todayStr) continue;
+    const status = String(rows[i][COL.STATUS - 1] || "").trim();
+    if (status !== "初診待問") continue;
+
+    const rowOrder = parseQueueOrder_(rows[i][COL.VISIT_NO - 1]);
+    const rowName = String(rows[i][COL.CHILD_NAME - 1] || "").trim();
+    const orderMatch = targetOrder < 999999 && rowOrder === targetOrder;
+    const nameMatch = Boolean(targetName && rowName && rowName === targetName);
+
+    if (orderMatch && nameMatch) {
+      matchedIdx = i;
+      break;
+    }
+    if ((orderMatch || nameMatch) && fallbackIdx === -1) {
+      fallbackIdx = i;
+    }
+  }
+
+  const finalIdx = matchedIdx !== -1 ? matchedIdx : fallbackIdx;
+  if (finalIdx === -1) {
+    return { matched: false };
+  }
+  applyTransition_(sheet, rows, finalIdx, "初診已問完", nowMs, false);
+  return {
+    matched: true,
+    id: String(rows[finalIdx][COL.ID - 1] || ""),
+  };
+}
+

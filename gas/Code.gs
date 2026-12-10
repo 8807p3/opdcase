@@ -198,6 +198,21 @@ function doPost(e) {
       return getRecordsResponse_(payload.date);
     }
 
+    if (payload.action === "firstVisitFormDone") {
+      const authErr = requireDoctorAuth_(payload.pin);
+      if (authErr) return authErr;
+      const result = withSheetLock_(() => {
+        const sheet = getOrCreateSheet_();
+        return markFirstVisitFormDone_(
+          sheet,
+          payload.visitNo,
+          payload.childName,
+          Date.now()
+        );
+      });
+      return jsonResponse_(Object.assign({ ok: true }, result));
+    }
+
     if (payload.action === "deleteRecord") {
       const authErr = requireDoctorAuth_(payload.pin);
       if (authErr) return authErr;
