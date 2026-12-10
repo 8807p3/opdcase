@@ -695,6 +695,24 @@
     )}`;
   }
 
+  function parseFirstVisitSmdf(raw) {
+    const text = String(raw || "").trim();
+    if (!text) return null;
+    const fields = [];
+    text.split(/\n+/).forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      const m = trimmed.match(/^(S|M|D|F|O1|O2)\s*[:：]\s*(.+)$/i);
+      if (m) {
+        const key = m[1].toUpperCase();
+        fields.push({ key, line: `${key}: ${m[2].trim()}` });
+      } else if (fields.length > 0) {
+        fields[fields.length - 1].line += ` ${trimmed}`;
+      }
+    });
+    return { full: text, fields };
+  }
+
   function parseDualTherapyNote(raw) {
     const text = String(raw || "").trim();
     if (!text) return null;
@@ -1128,16 +1146,55 @@
         const detailParts = isFirst ? { original: "", condensed: "" } : splitOtherDetail(r.otherDetail);
         const hasCondensedRaw = Boolean(detailParts.condensed && detailParts.original);
 
+        const firstSmdf = isFirst ? parseFirstVisitSmdf(r.otherDetail) : null;
+        const firstSmdfHtml =
+          isFirst && firstSmdf
+            ? `<div style="margin-top:8px;padding:8px 12px;background:#f8fafc;border-left:3px solid #1f6f78;border-radius:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+                  <strong style="color:#16535a;font-size:0.86rem;">📋 初診病歷整理</strong>
+                  ${
+                    isDoctor
+                      ? `<div style="display:flex;gap:4px;flex-wrap:wrap;">
+                          ${firstSmdf.fields
+                            .map(
+                              (f) =>
+                                `<button type="button" class="btn btn-quiet btn-sm copy-smdf-btn" data-smdf-id="${escapeHtml(
+                                  r.id
+                                )}" data-smdf-key="${escapeHtml(
+                                  f.key
+                                )}" data-default-label="複製 ${escapeHtml(
+                                  f.key
+                                )}" style="padding:2px 7px;font-size:0.75rem;">複製 ${escapeHtml(
+                                  f.key
+                                )}</button>`
+                            )
+                            .join("")}
+                          <button type="button" class="btn btn-quiet btn-sm copy-smdf-btn" data-smdf-id="${escapeHtml(
+                            r.id
+                          )}" data-smdf-key="ALL" data-default-label="複製全部" style="padding:2px 7px;font-size:0.75rem;">複製全部</button>
+                        </div>`
+                      : ""
+                  }
+                </div>
+                <div style="white-space:pre-line;font-size:0.86rem;color:#334155;line-height:1.55;">${escapeHtml(
+                  firstSmdf.full
+                )}</div>
+              </div>`
+            : "";
+
         const bodyHtml = isFirst
-          ? `<div style="color:#475569;font-size:0.9rem;">
-              <span>報到類型：<strong>${escapeHtml(r.visitType || "初診")}</strong></span>
-              ${
-                r.intakeDoneTime
-                  ? `<span style="margin-left:10px;">問完時間：${escapeHtml(
-                      r.intakeDoneTime
-                    )}</span>`
-                  : ""
-              }
+          ? `<div>
+              <div style="color:#475569;font-size:0.9rem;">
+                <span>報到類型：<strong>${escapeHtml(r.visitType || "初診")}</strong></span>
+                ${
+                  r.intakeDoneTime
+                    ? `<span style="margin-left:10px;">問完時間：${escapeHtml(
+                        r.intakeDoneTime
+                      )}</span>`
+                    : ""
+                }
+              </div>
+              ${firstSmdfHtml}
             </div>`
           : `<div>
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
@@ -1511,6 +1568,40 @@
         btn.disabled = false;
         btn.textContent = "已儲存！";
         setTimeout(() => (btn.textContent = "儲存"), 1200);
+      });
+    });
+
+    recordsList.querySelectorAll(".copy-smdf-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = currentRecords.find(
+          (item) => item.id === btn.dataset.smdfId
+        );
+        if (!rec || !rec.otherDetail) return;
+        const parsed = parseFirstVisitSmdf(rec.otherDetail);
+        if (!parsed) return;
+        const key = btn.dataset.smdfKey;
+        const defaultLabel = btn.dataset.defaultLabel || "複製";
+        if (key === "ALL") {
+          copyWithFeedback(
+            btn,
+            stripEmojisForHis(parsed.full),
+            defaultLabel,
+            "請手動複製初診病歷整理："
+          );
+          return;
+        }
+        const field = parsed.fields.find((f) => f.key === key);
+        if (!field) return;
+        const cleaned = stripEmojisForHis(field.line);
+        const textToCopy = truncateBig5ByBytes(cleaned, HIS_SUMMARY_MAX_BYTES);
+        const wasTrimmed = textToCopy !== cleaned;
+        copyWithFeedback(
+          btn,
+          textToCopy,
+          defaultLabel,
+          `請手動複製 ${key} 欄位：`,
+          wasTrimmed ? "已精簡(500B)複製！" : "已複製！"
+        );
       });
     });
 

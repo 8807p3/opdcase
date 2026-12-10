@@ -791,7 +791,7 @@ function mergePlaceholderOnVisitNoEdit_(sheet, rows, targetIdx0, newVisitNo, now
   return true;
 }
 
-function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs) {
+function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs, summaryText) {
   const rows = sheet.getDataRange().getValues();
   const todayStr = Utilities.formatDate(
     new Date(nowMs),
@@ -834,6 +834,10 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs) {
     }
   }
 
+  const rawSummary = String(summaryText || "").trim();
+  const cleanSummary =
+    rawSummary && !/^AI整理請求失敗/.test(rawSummary) ? rawSummary : "";
+
   const fillMissingIdentity = (rowIdx0) => {
     const patch = {};
     const curVisitNo = String(rows[rowIdx0][COL.VISIT_NO - 1] || "").trim();
@@ -844,6 +848,9 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs) {
     }
     if (!curName && targetName) {
       patch[COL.CHILD_NAME] = targetName;
+    }
+    if (cleanSummary) {
+      patch[COL.OTHER_DETAIL] = cleanSummary;
     }
     if (Object.keys(patch).length > 0) {
       writeRowCells_(sheet, rowIdx0 + 1, patch);
@@ -878,6 +885,7 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs) {
     visitType: "初診(表單直填)",
     visitNo: normalizedVisitNo,
     childName: targetName,
+    otherDetail: cleanSummary,
     lang: "zh",
   });
   sheet.appendRow(newRow);

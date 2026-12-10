@@ -207,7 +207,8 @@ function doPost(e) {
           sheet,
           payload.visitNo,
           payload.childName,
-          Date.now()
+          Date.now(),
+          payload.summary
         );
       });
       return jsonResponse_(Object.assign({ ok: true }, result));
