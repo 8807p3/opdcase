@@ -3,10 +3,12 @@
 ## 2026-11-25｜兒青門診 看診前調查表 ＆《314風神學院》衛教推薦系統上線
 
 ### 完成項目
+
 1. **問卷與衛教推薦前端**（`index.html`、`assets/app.js`、`assets/search.js`、`assets/style.css`）
    - 數位化「兒青門診 看診前調查表」（基本資訊、Q1 看診狀況、Q2 假日服藥與剩餘藥量、近期狀況複選、評估／診斷證明需求）。
    - 內建自傷風險即時提醒（勾選「傷害自己」時顯示 1925 安心專線與立即通知診間人員提醒）。
    - 整合《314風神學院》（`https://goodadhd.blogspot.com/`）**292 篇完整文章**索引（`data/posts.json`，已補抓 `Read more` 截斷內文並過濾過短／非衛教文章）。
+   - 
    - 加入停用詞與 IDF 稀有度加權搜尋，並支援「補充說明或延伸提問」對話框（含可點擊文章連結）。
 2. **醫師端診間即時看板**（`doctor.html`、`assets/doctor.js`）
    - 密碼保護（`DOCTOR_PIN` 存於試算表 `Config` 分頁並由 GAS 後端驗證），每 15 秒自動更新今日登記名單、支援「標記已看診」、篩選與手動「鎖定看板」。
@@ -26,6 +28,7 @@
 ---
 
 ### 正式網址與維運資訊
+
 - **家長／個案填寫網址（QR code）**：https://8807p3.github.io/opdcase/
 - **醫師端診間看板網址**：https://8807p3.github.io/opdcase/doctor.html
 - **GAS Web App 部署**：`AKfycbw6lYZ5FE2wI3M8dv4DIaop8LFl1ywR_f6vWzobddW9egXrM-dblZU4Qk8FKMbcxHxb`（`@21`）
@@ -38,6 +41,7 @@
 ## 2026-11-27｜填寫流程、診間病歷摘要與 AI 速度優化
 
 ### 完成項目
+
 1. **家長／個案端流程與輸入優化**（`index.html`、`assets/app.js`、`assets/i18n.js`、`assets/search.js`）
    - 「看診號」與「小朋友姓名（或暱稱）」拆為並排兩欄，至少需填寫其中一項，送出時自動合併為 `看診號 姓名` 寫入試算表（純數字診號自動補 `號`）。
    - 新增 `localStorage` 記憶「小朋友姓名」並附「清除記憶」按鈕，方便家長免重複輸入（不記憶看診號）。
@@ -53,6 +57,7 @@
 ## 2026-11-28｜初診雙版本分流、醫師／護理共用看板與看診效率計時系統
 
 ### 完成項目
+
 1. **試算表 28 欄新版架構與 `Config` 擴充**（`gas/Code.gs`）
    - 自動備份舊版 15 欄工作表（`門診登記_舊版_MMdd_HHmm`），建立 28 欄新版結構：拆出獨立 `就診類型`、`叫號順序`（預留日後排號用）、`看診號`、`姓名`，新增 `初診問完時間`、`開始看診時間`、`結束看診時間`、`等待時間(分)`、`看診時間(分)`（扣除測驗暫離）、`測驗暫離(分)`、`總停留時間(分)`、`診間屬性`、`診間備註`、`計時狀態(系統)`。
    - `Config` 分頁自動補齊 `FIRST_VISIT_CHILD_URL`、`FIRST_VISIT_ADULT_URL`、`DOCTOR_TAGS` 與 `MSG_*` 前台客製提示語（保留既有 `DOCTOR_PIN` 且僅白名單公開至 `?action=status`）。
@@ -67,6 +72,7 @@
    - 部署 GAS 至版本 `@21` 並同步更新 `README.md`。
 
 ### 待辦／保留事項
+
 - 年齡／學齡選項暫緩（先以現況實際跑診觀察）。
 - 試算表已預留 `叫號順序` 欄位，後續若有需要可無痛加上「排下一位」或拖曳排序。
 
@@ -75,6 +81,7 @@
 ## 2026-11-29｜AI Token 用量監控、模型彈性設定與看板提醒自訂
 
 ### 完成項目
+
 1. **AI Token 用量與費用紀錄系統**（`usage.html`、`assets/usage.js`、`doctor.html`、`gas/Code.gs`）
    - 於 `gas/Code.gs` 新增 `AI用量紀錄` 分頁，每次呼叫 Gemini API 自動記錄 `Input`、`Output`、`Thinking Tokens`、`Total Tokens` 及預估費用（USD / TWD）。
    - 建立專屬統計頁 `usage.html`（受與看板相同之 `sessionStorage` + GAS 後端密碼保護），從 `doctor.html` 點「📊 AI 用量與費用紀錄」即可進入查看今日／累積費用、Thinking Tokens 佔比與最新 200 筆明細。
@@ -92,6 +99,7 @@
 ## 2026-11-30｜`gpt-6-luna` 雙模型支援、GAS 模組拆檔、心理治療紀錄強化與看板視覺降噪
 
 ### 完成項目
+
 1. **GAS 後端模組化拆檔**（`gas/Code.gs`、`gas/Config.gs`、`gas/SheetService.gs`、`gas/AiService.gs`）
    - 將原單一龐大的 `Code.gs` 拆分為設定與欄位常數（`Config.gs`）、試算表讀寫與計時結算（`SheetService.gs`）、AI 呼叫與提示詞（`AiService.gs`）及 HTTP 路由主控（`Code.gs`），提升可維護性。
 2. **新增 OpenAI `gpt-6-luna` 模型支援**（`gas/AiService.gs`、`gas/Config.gs`）
@@ -108,6 +116,7 @@
 ## 2026-12-01｜對話臨床摘要整合（`clinicalNote`）、心理治療紀錄續接與 HIS 複製去標籤
 
 ### 完成項目
+
 1. **追問對話臨床摘要整理與過濾**（`gas/AiService.gs`、`gas/Code.gs`、`gas/SheetService.gs`）
    - `handleFollowUpChat_()` 以 `clinicalNote` 取代原 `translatedMessage`，對照先前對話自動補齊主詞整理為 10～40 字繁體中文臨床摘要（並避免重複前文已提過的主詞）；純禮貌／無新臨床資訊回覆（如「好」、「謝謝」）自動略過不寫入，並收斂追問輪數。
    - 移除寫入 `其他狀況補充` 時的 `[對話補充] ` 系統前綴。
@@ -126,6 +135,7 @@
 ## 2026-12-02｜操作手冊拆版、雙軌心理治療草稿與看板效率優化
 
 ### 完成項目
+
 1. **操作手冊精簡拆版**（`MANUAL_NURSE.md`、`MANUAL.md`）
    - 獨立出一頁式《跟診護理／助理 30 秒速查卡》（`MANUAL_NURSE.md`），同步更新 `MANUAL.md` 滑鼠展開操作與「純拿藥（已出單後結案）」說明。
 2. **看診中卡片自動捲動 ＆ 雙軌心理治療草稿**（`assets/doctor.js`、`assets/style.css`、`gas/AiService.gs`）
@@ -137,12 +147,12 @@
    - 工具列新增看診號／姓名即時搜尋框（與左側下拉等高、`Esc` 清空）及 **`僅顯示：回診拿藥（未結案）`** 篩選選項。
    - 修正 `.patient-head` 窄螢幕下未換行導致看診號被擠成直排與空白過多的問題（`776a795`）。
 
-
 ---
 
 ## 2026-12-05｜看板點擊展開與刪除防呆、候診微覺察陪聊上線
 
 ### 完成項目
+
 1. **看板改為點擊展開 ＆ 已看診刪除功能**（`assets/doctor.js`、`assets/style.css`、`gas/Code.gs`）
    - 移除精簡卡片的 `mouseenter` / `mouseleave` 懸停展開，改為點擊卡片空白處（或複製／編輯備註）才展開，避免滑鼠經過時畫面跳動干擾。
    - `已看診` 卡片在「恢復待看診」旁新增 `🗑️ 刪除`（含確認視窗與 `LockService` 鎖定），後端新增 `deleteRecord` 直接移除試算表該列，避免測試或誤建資料影響 `analytics.html` 統計（GAS **`@34`**）。
@@ -158,6 +168,7 @@
 ## 2026-12-06｜看板冗餘清理、衛教缺口盤點與 Blogger 標題／同義詞優化
 
 ### 完成項目
+
 1. **移除看板冗餘釘選程式碼**（`assets/doctor.js`）
    - 因 12-05 已改為點擊展開、無 `mouseleave` 自動收合，清除無用之 `pinCardExpanded()` 及其於「複製看診摘要／心理治療草稿」按鈕的呼叫。
 2. **門診 Non-hit 衛教缺口盤點與題材紀錄**（`ARTICLE_LOG.md`）
@@ -172,6 +183,7 @@
 ## 2026-12-07｜清理舊版單軌切換碼、精簡候診 Prompt ＆ 前台問卷實務優化
 
 ### 完成項目
+
 1. **移除 `rewriteTherapyNote` 遺留程式碼**（`assets/doctor.js`、`gas/Code.gs`、`gas/AiService.gs`）
    - 雙軌心理治療草稿已於 12-02 上線，清除看板 `.switch-note-btn` / `rewritingIds`、後端 `rewriteTherapyNote` 路由及 `rewriteTherapyNote_()` / `getTherapyNoteRules_()`（保留舊版單軌紀錄之純顯示與複製功能）。
 2. **調整初次送出問卷與多輪對話 Prompt**（`gas/AiService.gs`、`assets/app.js`、`assets/i18n.js`）
@@ -187,6 +199,7 @@
 ## 2026-12-09｜HIS Big5 500 bytes 複製上限、去 Emoji 過濾、衛教文章複製鈕與全狀態刪除
 
 ### 完成項目
+
 1. **已推薦衛教文章一鍵複製**（`assets/doctor.js`、`doctor.html`）
    - 新增 `formatRecommendedText()` 與 `.copy-recommended-btn`（`btn-quiet` 樣式），可一鍵複製 `民國年月日-已推薦衛教文章：...` 並自動濾除 Emoji。
 2. **Big5 500 bytes 病歷複製上限與去 Emoji 過濾**（`assets/doctor.js`、`assets/app.js`、`index.html`）
@@ -203,4 +216,16 @@
    - 新增 `revertShortConsultOrFinalize_()`：若進 `看診中` 不到 30 秒即被下一位叫號擠掉，自動退回 `待看診`／`初診待問` 並清除假開始時間，避免過號誤結案；GAS 部署更新至 **`@47`**。
    - 建立護理師端 PowerShell WinForms GUI 腳本 `bridge/watch-checkin.ps1`（`FileShare.ReadWrite | Delete` ＋ `ByteOffset` 尾端續讀、UTF-8／Big5 自動解碼、TLS 1.2、嚴格略過 `IIDNO`、3 秒去重），整合一鍵開啟 `doctor.html`／`index.html`、暫停／恢復、縮至系統匣與關閉確認提醒（`啟動報到連動.bat` 無黑窗啟動）。
 
+---
+
+## 2026-12-10｜初診 Google Form 完成自動連動看板（兒青家屬版／學生版／成人版）
+
+### 完成項目
+
+1. **本系統後端新增 `firstVisitFormDone` 接收端點**（`gas/Code.gs`、`gas/SheetService.gs`）
+   - 新增 `action === "firstVisitFormDone"`（需驗證 `DOCTOR_PIN`）與 `markFirstVisitFormDone_()`，比對今日 `初診待問` 的看診號（純數字自動補 `號`）與姓名後，自動切換為 **`初診已問完`** 並寫入 `問完時間`。
+   - **完整防呆**：若看板該筆缺看診號或姓名會自動補齊；若今日已有其他狀態紀錄不重複建列；若看板尚無該筆（例如直接掃表單 QR code 跳過 `index.html`），則自動新建一筆 **`初診已問完`**（`初診(表單直填)`）；GAS 部署更新至 **`@49`**（commit `5d5ab12`、`9ed0f81`）。
+2. **三份初診 Google Form 綁定 GAS 全數接通與索引修正**（外部表單 GAS 專案）
+   - 透過瀏覽器檢視確認 `Config` 之 `FIRST_VISIT_CHILD_URL` 對應 **家屬版 `20260903`**（`1Ck0TEZ7...` / GAS `1aBwNibX...`），另同步整合 **學生教學版 `20261113`**（`1OYkAUmb...` / GAS `1y8YeHjg...`）與 **成人版 `0620`**（`1FGfpTnP...` / GAS `15K3WJ0Y...`）。
+   - 三支表單 GAS 皆已加入 `notifyOpdPanelDone()`（在呼叫 OpenAI 前優先通知看板，避免等待 AI 回應延遲），並將原本依固定陣列索引抓姓名／病歷號／診號改為**依題目標題關鍵字比對**（防止選填題漏填導致索引位移與少送題目給 AI）及修正收件者尾端逗號，皆已透過 `clasp push -f` 推送上線。
 
