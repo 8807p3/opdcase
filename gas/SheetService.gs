@@ -798,42 +798,93 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs) {
     "Asia/Taipei",
     "yyyy-MM-dd"
   );
-  const targetOrder = parseQueueOrder_(visitNo);
+  const rawVisitNo = String(visitNo || "").trim();
+  const normalizedVisitNo = /^\d+$/.test(rawVisitNo)
+    ? `${rawVisitNo}號`
+    : rawVisitNo;
+  const targetOrder = parseQueueOrder_(normalizedVisitNo);
   const targetName = String(childName || "").trim();
   if (targetOrder >= 999999 && !targetName) {
     return { matched: false, reason: "缺少看診號與姓名" };
   }
 
-  let matchedIdx = -1;
-  let fallbackIdx = -1;
+  let matchedPendingIdx = -1;
+  let fallbackPendingIdx = -1;
+  let existingOtherIdx = -1;
+
   for (let i = rows.length - 1; i >= 1; i--) {
     const rowDate = formatCellDate_(rows[i][COL.DATE - 1]);
     if (rowDate !== todayStr) continue;
     const status = String(rows[i][COL.STATUS - 1] || "").trim();
-    if (status !== "初診待問") continue;
-
     const rowOrder = parseQueueOrder_(rows[i][COL.VISIT_NO - 1]);
     const rowName = String(rows[i][COL.CHILD_NAME - 1] || "").trim();
     const orderMatch = targetOrder < 999999 && rowOrder === targetOrder;
     const nameMatch = Boolean(targetName && rowName && rowName === targetName);
 
-    if (orderMatch && nameMatch) {
-      matchedIdx = i;
-      break;
-    }
-    if ((orderMatch || nameMatch) && fallbackIdx === -1) {
-      fallbackIdx = i;
+    if (status === "初診待問") {
+      if (orderMatch && nameMatch) {
+        matchedPendingIdx = i;
+        break;
+      }
+      if ((orderMatch || nameMatch) && fallbackPendingIdx === -1) {
+        fallbackPendingIdx = i;
+      }
+    } else if (existingOtherIdx === -1 && (orderMatch || nameMatch)) {
+      existingOtherIdx = i;
     }
   }
 
-  const finalIdx = matchedIdx !== -1 ? matchedIdx : fallbackIdx;
-  if (finalIdx === -1) {
-    return { matched: false };
+  const fillMissingIdentity = (rowIdx0) => {
+    const patch = {};
+    const curVisitNo = String(rows[rowIdx0][COL.VISIT_NO - 1] || "").trim();
+    const curName = String(rows[rowIdx0][COL.CHILD_NAME - 1] || "").trim();
+    if (!curVisitNo && normalizedVisitNo) {
+      patch[COL.VISIT_NO] = normalizedVisitNo;
+      patch[COL.QUEUE_ORDER] = targetOrder;
+    }
+    if (!curName && targetName) {
+      patch[COL.CHILD_NAME] = targetName;
+    }
+    if (Object.keys(patch).length > 0) {
+      writeRowCells_(sheet, rowIdx0 + 1, patch);
+    }
+  };
+
+  const finalIdx =
+    matchedPendingIdx !== -1 ? matchedPendingIdx : fallbackPendingIdx;
+  if (finalIdx !== -1) {
+    applyTransition_(sheet, rows, finalIdx, "初診已問完", nowMs, false);
+    fillMissingIdentity(finalIdx);
+    return {
+      matched: true,
+      id: String(rows[finalIdx][COL.ID - 1] || ""),
+    };
   }
-  applyTransition_(sheet, rows, finalIdx, "初診已問完", nowMs, false);
+
+  if (existingOtherIdx !== -1) {
+    fillMissingIdentity(existingOtherIdx);
+    return {
+      matched: true,
+      alreadyHandled: true,
+      id: String(rows[existingOtherIdx][COL.ID - 1] || ""),
+    };
+  }
+
+  const newId = generateRecordId_(nowMs);
+  const newRow = buildNewRowArray_({
+    nowMs: nowMs,
+    id: newId,
+    status: "初診已問完",
+    visitType: "初診(表單直填)",
+    visitNo: normalizedVisitNo,
+    childName: targetName,
+    lang: "zh",
+  });
+  sheet.appendRow(newRow);
   return {
-    matched: true,
-    id: String(rows[finalIdx][COL.ID - 1] || ""),
+    matched: false,
+    created: true,
+    id: newId,
   };
 }
 
