@@ -40,8 +40,10 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong>門診填寫：</strong>
-            <span id="clinic-status-badge" class="badge badge-stable">🟢 門診開放填寫中</span>
+            <span id="clinic-status-badge" class="badge badge-stable">🟢 兒青診開放中</span>
             <button type="button" id="toggle-clinic-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:4px 10px;font-size:0.8rem;">點擊關閉填寫（下診）</button>
+            <button type="button" id="open-adult-clinic-btn" class="btn btn-primary btn-sm hidden" style="width:auto;padding:4px 10px;font-size:0.8rem;">開成人診（上診）</button>
+            <button type="button" id="toggle-clinic-type-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:4px 10px;font-size:0.8rem;">切換為成人診</button>
           </div>
 
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -136,6 +138,6 @@
   </div>
 
   <script src="./assets/config.js?v=24"></script>
-  <script src="./assets/doctor.js?v=39"></script>
+  <script src="./assets/doctor.js?v=40"></script>
 </body>
 </html>

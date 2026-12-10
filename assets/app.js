@@ -22,6 +22,8 @@
   const fvStaffBtn = document.getElementById("fv-staff-btn");
   const fvChildBtn = document.getElementById("fv-child-btn");
   const fvAdultBtn = document.getElementById("fv-adult-btn");
+  const clinicTypeLabel = document.getElementById("clinic-type-label");
+  const clinicTypeSwitchBtn = document.getElementById("clinic-type-switch-btn");
   const followupFields = document.getElementById("followup-fields");
   const firstVisitLinkCard = document.getElementById("first-visit-link-card");
   const firstVisitResultViNote = document.getElementById("first-visit-result-vi-note");
@@ -63,10 +65,99 @@
   const MAX_CHAT_TURNS = 12;
   let lastSubmittedData = null;
   let currentLang = "zh";
+  let clinicType = "child";
+  let userOverrodeClinicType = false;
   let firstVisitMode = "self";
   let publicConfig = {};
 
+  const ADULT_INPUT_VALUES = {
+    parent: {
+      "媽媽": "配偶／伴侶",
+      "爸爸": "家人",
+    },
+    q2: {
+      "尚未服藥": "尚未服藥",
+      "有": "有按時服藥",
+      "沒有": "偶爾漏服／未規律",
+      "看狀況": "看狀況調整",
+    },
+    recentStatus: {
+      "表現不錯！狀況穩定": "狀況穩定，近期整體還好",
+      "狀況仍不穩定": "狀況仍不穩定，近期有困擾",
+    },
+    issues: {
+      "打同學／常與同學吵架／捉弄同學": "睡眠困擾（失眠／早醒／睡太多）",
+      "與家人爭執多／與手足爭執多": "情緒低落／提不起勁",
+      "容易生氣、講不聽": "焦慮／緊繃／恐慌／容易煩躁",
+      "忘記吃藥／抗拒服藥／沒按時吃": "忘記吃藥／未按時服藥",
+      "服藥後不適或副作用（如沒胃口、睡不著、不舒服）": "服藥後不適或副作用（如想睡、腸胃不適、心悸）",
+    },
+  };
+
+  function syncClinicTypeInputValues() {
+    const isAdult = clinicType === "adult";
+    ["parent", "q2", "recentStatus", "issues"].forEach((name) => {
+      const map = ADULT_INPUT_VALUES[name] || {};
+      document.querySelectorAll(`input[name="${name}"]`).forEach((el) => {
+        if (!el.dataset.childValue) {
+          el.dataset.childValue = el.value;
+        }
+        const childVal = el.dataset.childValue;
+        el.value = isAdult && map[childVal] ? map[childVal] : childVal;
+      });
+    });
+  }
+
+  function syncFirstVisitButtonsOrder() {
+    if (!firstVisitSelfActions || !fvChildBtn || !fvAdultBtn) return;
+    const isAdult = clinicType === "adult";
+    if (isAdult) {
+      firstVisitSelfActions.insertBefore(fvAdultBtn, fvChildBtn);
+      fvAdultBtn.className = "btn btn-primary";
+      fvAdultBtn.style.marginTop = "0";
+      fvAdultBtn.style.width = "";
+      fvChildBtn.className = "btn btn-secondary";
+      fvChildBtn.style.marginTop = "10px";
+      fvChildBtn.style.width = "100%";
+    } else {
+      firstVisitSelfActions.insertBefore(fvChildBtn, fvAdultBtn);
+      fvChildBtn.className = "btn btn-primary";
+      fvChildBtn.style.marginTop = "0";
+      fvChildBtn.style.width = "";
+      fvAdultBtn.className = "btn btn-secondary";
+      fvAdultBtn.style.marginTop = "10px";
+      fvAdultBtn.style.width = "100%";
+    }
+  }
+
+  function syncClinicTypeUI() {
+    const isAdult = clinicType === "adult";
+    syncClinicTypeInputValues();
+    syncFirstVisitButtonsOrder();
+    if (clinicTypeLabel) {
+      clinicTypeLabel.textContent = isAdult
+        ? t("clinicSwitchAdultLabel")
+        : t("clinicSwitchChildLabel");
+    }
+    if (clinicTypeSwitchBtn) {
+      clinicTypeSwitchBtn.textContent = isAdult
+        ? t("btnSwitchToChild")
+        : t("btnSwitchToAdult");
+    }
+    applyLanguage(currentLang);
+  }
+
   function t(key, ...args) {
+    if (clinicType === "adult" && window.CLINIC_I18N_ADULT) {
+      const adultDict =
+        window.CLINIC_I18N_ADULT[currentLang] ||
+        window.CLINIC_I18N_ADULT.zh ||
+        {};
+      if (adultDict[key] !== undefined) {
+        const adultVal = adultDict[key];
+        return typeof adultVal === "function" ? adultVal(...args) : adultVal;
+      }
+    }
     const dict =
       (window.CLINIC_I18N && window.CLINIC_I18N[currentLang]) ||
       (window.CLINIC_I18N && window.CLINIC_I18N.zh) ||
@@ -84,7 +175,10 @@
 
   function applyPublicConfigOverrides() {
     if (headerDescEl) {
-      headerDescEl.textContent = getTextOrOverride("headerDesc", "MSG_HEADER_DESC");
+      headerDescEl.textContent =
+        clinicType === "adult"
+          ? t("headerDesc")
+          : getTextOrOverride("headerDesc", "MSG_HEADER_DESC");
     }
     if (closedBannerEl) {
       if (currentLang === "zh" && publicConfig.MSG_CLOSED_BANNER) {
@@ -561,6 +655,7 @@
         body: JSON.stringify({
           action: "submit",
           lang: currentLang,
+          clinicType,
           data,
           questionText,
           candidates: formatCandidatesForAi(candidates),
@@ -681,6 +776,7 @@
         body: JSON.stringify({
           action: "chat",
           lang: currentLang,
+          clinicType,
           id: currentRecordId,
           message: msg,
           history: chatHistory,
@@ -981,6 +1077,13 @@
         if (json.publicConfig && typeof json.publicConfig === "object") {
           publicConfig = json.publicConfig;
         }
+        if (
+          !userOverrodeClinicType &&
+          (json.clinicType === "adult" || json.clinicType === "child")
+        ) {
+          clinicType = json.clinicType;
+          syncClinicTypeUI();
+        }
         syncVisitCategoryUI();
         if (json.clinicOpen === false) {
           formView.classList.add("hidden");
@@ -1038,7 +1141,24 @@
       initLang = "vi";
     }
   } catch (e) {}
+  if (clinicTypeSwitchBtn) {
+    clinicTypeSwitchBtn.addEventListener("click", () => {
+      userOverrodeClinicType = true;
+      clinicType = clinicType === "adult" ? "child" : "adult";
+      syncClinicTypeUI();
+    });
+  }
+
+  try {
+    const urlClinic = new URLSearchParams(window.location.search).get("clinic");
+    if (urlClinic === "adult" || urlClinic === "child") {
+      clinicType = urlClinic;
+      userOverrodeClinicType = true;
+    }
+  } catch (e) {}
+
   applyLanguage(initLang);
+  syncClinicTypeUI();
   syncVisitCategoryUI();
 
   // Preload blog index & check clinic status

@@ -14,6 +14,8 @@
   const modeNotice = document.getElementById("mode-notice");
   const clinicStatusBadge = document.getElementById("clinic-status-badge");
   const toggleClinicBtn = document.getElementById("toggle-clinic-btn");
+  const openAdultClinicBtn = document.getElementById("open-adult-clinic-btn");
+  const toggleClinicTypeBtn = document.getElementById("toggle-clinic-type-btn");
   const fvModeBadge = document.getElementById("fv-mode-badge");
   const toggleFvModeBtn = document.getElementById("toggle-fv-mode-btn");
   const patientUrlLink = document.getElementById("patient-url-link");
@@ -130,6 +132,7 @@
 
   let currentRecords = [];
   let clinicOpen = true;
+  let clinicType = "child";
   let firstVisitMode = "self";
   let doctorTags = DEFAULT_TAGS.slice();
   let currentRole = "doctor";
@@ -167,14 +170,29 @@
   }
 
   function renderClinicStatus() {
+    const isAdult = clinicType === "adult";
     if (clinicOpen) {
       clinicStatusBadge.className = "badge badge-stable";
-      clinicStatusBadge.textContent = "🟢 門診開放填寫中";
+      clinicStatusBadge.textContent = isAdult
+        ? "🟢 成人診開放填寫中"
+        : "🟢 兒青診開放填寫中";
       toggleClinicBtn.textContent = "點擊關閉填寫（下診）";
+      if (openAdultClinicBtn) openAdultClinicBtn.classList.add("hidden");
+      if (toggleClinicTypeBtn) {
+        toggleClinicTypeBtn.classList.remove("hidden");
+        toggleClinicTypeBtn.textContent = isAdult
+          ? "切換為兒青診"
+          : "切換為成人診";
+      }
     } else {
       clinicStatusBadge.className = "badge badge-danger";
       clinicStatusBadge.textContent = "🔴 目前已關閉填寫（非門診時間）";
-      toggleClinicBtn.textContent = "點擊開放填寫（上診）";
+      toggleClinicBtn.textContent = "開兒青診（上診）";
+      if (openAdultClinicBtn) {
+        openAdultClinicBtn.classList.remove("hidden");
+        openAdultClinicBtn.textContent = "開成人診（上診）";
+      }
+      if (toggleClinicTypeBtn) toggleClinicTypeBtn.classList.add("hidden");
     }
   }
 
@@ -289,6 +307,15 @@
     }
     if (typeof json.clinicOpen === "boolean") {
       clinicOpen = json.clinicOpen;
+    }
+    if (json.clinicType === "adult" || json.clinicType === "child") {
+      clinicType = json.clinicType;
+    }
+    if (
+      typeof json.clinicOpen === "boolean" ||
+      json.clinicType === "adult" ||
+      json.clinicType === "child"
+    ) {
       renderClinicStatus();
     }
     if (json.firstVisitMode === "staff" || json.firstVisitMode === "self") {
@@ -1704,32 +1731,77 @@
     });
   }
 
-  async function toggleClinicOpen() {
+  async function setClinicState(nextOpen, nextType) {
     if (toggleClinicBtn.disabled) return;
-    const nextOpen = !clinicOpen;
     const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
     if (!gasUrl) {
       clinicOpen = nextOpen;
+      if (nextType === "adult" || nextType === "child") clinicType = nextType;
       renderClinicStatus();
       return;
     }
     toggleClinicBtn.disabled = true;
+    if (openAdultClinicBtn) openAdultClinicBtn.disabled = true;
+    if (toggleClinicTypeBtn) toggleClinicTypeBtn.disabled = true;
     toggleClinicBtn.textContent = "切換中…";
     mutationEpoch++;
     try {
-      const json = await doctorPost(
-        { action: "setClinicOpen", open: nextOpen },
-        12000
-      );
+      const payload = { action: "setClinicOpen", open: nextOpen };
+      if (nextType === "adult" || nextType === "child") {
+        payload.clinicType = nextType;
+      }
+      const json = await doctorPost(payload, 12000);
       if (!json.ok) throw new Error(json.error || "切換失敗");
       mutationEpoch++;
       clinicOpen = Boolean(json.clinicOpen);
+      if (json.clinicType === "adult" || json.clinicType === "child") {
+        clinicType = json.clinicType;
+      }
     } catch (err) {
       if (err.message !== "unauthorized") {
         alert("切換狀態失敗，請稍後再試");
       }
     } finally {
       toggleClinicBtn.disabled = false;
+      if (openAdultClinicBtn) openAdultClinicBtn.disabled = false;
+      if (toggleClinicTypeBtn) toggleClinicTypeBtn.disabled = false;
+      renderClinicStatus();
+    }
+  }
+
+  function toggleClinicOpen() {
+    if (clinicOpen) {
+      return setClinicState(false);
+    }
+    return setClinicState(true, "child");
+  }
+
+  async function toggleClinicType() {
+    if (!toggleClinicTypeBtn || toggleClinicTypeBtn.disabled) return;
+    const nextType = clinicType === "adult" ? "child" : "adult";
+    const gasUrl = (window.CLINIC_CONFIG?.GAS_URL || "").trim();
+    if (!gasUrl) {
+      clinicType = nextType;
+      renderClinicStatus();
+      return;
+    }
+    toggleClinicTypeBtn.disabled = true;
+    toggleClinicTypeBtn.textContent = "切換中…";
+    mutationEpoch++;
+    try {
+      const json = await doctorPost(
+        { action: "setClinicType", clinicType: nextType },
+        12000
+      );
+      if (!json.ok) throw new Error(json.error || "切換失敗");
+      mutationEpoch++;
+      clinicType = json.clinicType === "adult" ? "adult" : "child";
+    } catch (err) {
+      if (err.message !== "unauthorized") {
+        alert("切換診別失敗，請稍後再試");
+      }
+    } finally {
+      toggleClinicTypeBtn.disabled = false;
       renderClinicStatus();
     }
   }
@@ -1903,6 +1975,14 @@
   }
 
   toggleClinicBtn.addEventListener("click", toggleClinicOpen);
+  if (openAdultClinicBtn) {
+    openAdultClinicBtn.addEventListener("click", () =>
+      setClinicState(true, "adult")
+    );
+  }
+  if (toggleClinicTypeBtn) {
+    toggleClinicTypeBtn.addEventListener("click", toggleClinicType);
+  }
   if (toggleFvModeBtn) {
     toggleFvModeBtn.addEventListener("click", toggleFirstVisitMode);
   }

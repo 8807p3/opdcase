@@ -354,6 +354,11 @@ function isClinicOpen_() {
   return val !== "false";
 }
 
+function getClinicType_() {
+  const val = PropertiesService.getScriptProperties().getProperty("CLINIC_TYPE");
+  return val === "adult" ? "adult" : "child";
+}
+
 function getFirstVisitMode_() {
   const val = PropertiesService.getScriptProperties().getProperty(
     "FIRST_VISIT_MODE"

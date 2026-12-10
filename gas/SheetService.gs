@@ -195,6 +195,7 @@ function getAnalyticsRecords_(sheet, startDate, endDate) {
 
 function getRecordsResponse_(requestedDate) {
   const clinicOpen = isClinicOpen_();
+  const clinicType = getClinicType_();
   const firstVisitMode = getFirstVisitMode_();
   const configMap = getConfigMap_();
   const sheet = getOrCreateSheet_();
@@ -206,6 +207,7 @@ function getRecordsResponse_(requestedDate) {
     ok: true,
     date: filterDate,
     clinicOpen: clinicOpen,
+    clinicType: clinicType,
     firstVisitMode: firstVisitMode,
     doctorTags: getDoctorTags_(configMap),
     publicConfig: getPublicConfig_(configMap),

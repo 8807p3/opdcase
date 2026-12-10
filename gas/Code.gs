@@ -6,11 +6,13 @@ function jsonResponse_(obj) {
 
 function doGet(e) {
   const clinicOpen = isClinicOpen_();
+  const clinicType = getClinicType_();
   const firstVisitMode = getFirstVisitMode_();
   if (e && e.parameter && e.parameter.action === "status") {
     return jsonResponse_({
       ok: true,
       clinicOpen: clinicOpen,
+      clinicType: clinicType,
       firstVisitMode: firstVisitMode,
       publicConfig: getPublicConfig_(),
     });
@@ -101,6 +103,7 @@ function doPost(e) {
         pinRequired: getDoctorPin_() !== "",
         firstVisitMode: getFirstVisitMode_(),
         clinicOpen: isClinicOpen_(),
+        clinicType: getClinicType_(),
       });
     }
 
@@ -148,11 +151,27 @@ function doPost(e) {
       const authErr = requireDoctorAuth_(payload.pin);
       if (authErr) return authErr;
       const nextOpen = Boolean(payload.open);
+      const props = PropertiesService.getScriptProperties();
+      props.setProperty("CLINIC_OPEN", nextOpen ? "true" : "false");
+      if (payload.clinicType === "adult" || payload.clinicType === "child") {
+        props.setProperty("CLINIC_TYPE", payload.clinicType);
+      }
+      return jsonResponse_({
+        ok: true,
+        clinicOpen: nextOpen,
+        clinicType: getClinicType_(),
+      });
+    }
+
+    if (payload.action === "setClinicType") {
+      const authErr = requireDoctorAuth_(payload.pin);
+      if (authErr) return authErr;
+      const nextType = payload.clinicType === "adult" ? "adult" : "child";
       PropertiesService.getScriptProperties().setProperty(
-        "CLINIC_OPEN",
-        nextOpen ? "true" : "false"
+        "CLINIC_TYPE",
+        nextType
       );
-      return jsonResponse_({ ok: true, clinicOpen: nextOpen });
+      return jsonResponse_({ ok: true, clinicType: nextType });
     }
 
     if (payload.action === "setFirstVisitMode") {
@@ -374,6 +393,10 @@ function doPost(e) {
       const targetId = String(payload.id || "");
       const message = String(payload.message || "").trim();
       const lang = String(payload.lang || "zh");
+      const clinicType =
+        payload.clinicType === "adult" || payload.clinicType === "child"
+          ? payload.clinicType
+          : getClinicType_();
       const candidates = payload.candidates || [];
       const existingContext = targetId
         ? getFollowUpContext_(getOrCreateSheet_(), targetId)
@@ -383,7 +406,8 @@ function doPost(e) {
         payload.history || [],
         candidates,
         lang,
-        existingContext
+        existingContext,
+        clinicType
       );
       const hasNewArticles =
         chatRes.selectedUrls && chatRes.selectedUrls.length > 0;
@@ -493,6 +517,10 @@ function doPost(e) {
       d.q1 === "要與醫師討論";
 
     // 若無自傷風險且有提供候選文章，請 Gemini 判斷適配度並產出導讀
+    const clinicType =
+      payload.clinicType === "adult" || payload.clinicType === "child"
+        ? payload.clinicType
+        : getClinicType_();
     let aiGuide = null;
     if (
       !d.selfHarm &&
@@ -502,7 +530,8 @@ function doPost(e) {
       aiGuide = generateBlogGuide_(
         payload.questionText,
         payload.candidates,
-        lang
+        lang,
+        clinicType
       );
     }
 

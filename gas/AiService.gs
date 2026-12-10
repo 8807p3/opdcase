@@ -388,12 +388,14 @@ function callGeminiJson_(prompt, responseSchema, temperature, actionLabel) {
   return null;
 }
 
-function generateBlogGuide_(questionText, candidates, lang) {
+function generateBlogGuide_(questionText, candidates, lang, clinicType) {
   if (!questionText && (!candidates || candidates.length === 0)) {
     return null;
   }
 
   const isVi = lang === "vi";
+  const isAdult = clinicType === "adult";
+  const readerLabel = isAdult ? "個案／家屬" : "家長";
   const articlesBlock = (candidates || [])
     .slice(0, 5)
     .map(
@@ -403,25 +405,27 @@ function generateBlogGuide_(questionText, candidates, lang) {
     .join("\n\n");
 
   const prompt = [
-    "你是兒童青少年精神科門診的衛教導讀編輯，正在協助候診的家長閱讀林醫師部落格《314風神學院》的文章。",
+    isAdult
+      ? "你是成人精神科門診的衛教導讀編輯，正在協助候診的個案或陪同家屬閱讀林醫師部落格《314風神學院》的文章。"
+      : "你是兒童青少年精神科門診的衛教導讀編輯，正在協助候診的家長閱讀林醫師部落格《314風神學院》的文章。",
     isVi
-      ? "【語言要求】家長使用越南語（Tiếng Việt），請將 summary 與 followUpQuestion 全部用自然溫暖的「越南語」撰寫；但 supportiveNote、reEducativeNote 與 translatedOtherDetail 必須使用「繁體中文」給醫師看。"
-      : "【語言要求】家長使用繁體中文，summary、followUpQuestion、supportiveNote 與 reEducativeNote 皆使用繁體中文。",
-    "請根據「家長的問題與狀況」以及「候選文章內容」，嚴格遵守以下規則：",
-    "1. 先判斷候選文章是否真的能回答家長的問題。若只是擦邊球、不相關，或家長問的是高度個別化的調藥/劑量問題，請將 suitable 設為 false，不要硬塞文章。",
+      ? `【語言要求】${readerLabel}使用越南語（Tiếng Việt），請將 summary 與 followUpQuestion 全部用自然溫暖的「越南語」撰寫；但 supportiveNote、reEducativeNote 與 translatedOtherDetail 必須使用「繁體中文」給醫師看。`
+      : `【語言要求】${readerLabel}使用繁體中文，summary、followUpQuestion、supportiveNote 與 reEducativeNote 皆使用繁體中文。`,
+    `請根據「${readerLabel}的問題與狀況」以及「候選文章內容」，嚴格遵守以下規則：`,
+    `1. 先判斷候選文章是否真的能回答${readerLabel}的問題。若只是擦邊球、不相關，或詢問高度個別化的調藥/劑量問題，請將 suitable 設為 false，不要硬塞文章。`,
     isVi
       ? "2. 若 suitable 為 true，請『只根據提供的文章內容』用越南語撰寫一段 200～300 字的導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「Xem thêm thông tin tại liên kết bên dưới:」"
       : "2. 若 suitable 為 true，請『只根據提供的文章內容』撰寫一段 200～300 字的繁體中文導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「更多資訊請點選下面連結：」",
     "3. selectedUrls 請填入最相關的 1～2 篇文章連結（必須完全符合上方提供的連結）。",
-    "4. followUpQuestion（選填）：只有在「家長的問題寫得比較籠統（例如『最近不太好』、『情緒不好』）且需要幫醫師釐清重點」時，才提出「唯一 1 個」最核心、好回答的釐清問題（嚴禁一題塞多個問號）；若只是單純穩定回診／拿藥、問題已明確、或已有適合文章導讀，請直接留空字串 \"\"，不要硬擠問題。",
+    `4. followUpQuestion（選填）：只有在「${readerLabel}的問題寫得比較籠統（例如『最近不太好』、『情緒不好』）且需要幫醫師釐清重點」時，才提出「唯一 1 個」最核心、好回答的釐清問題（嚴禁一題塞多個問號）；若只是單純穩定回診／拿藥、問題已明確、或已有適合文章導讀，請直接留空字串 ""，不要硬擠問題。`,
     "5. 請同時在 supportiveNote 與 reEducativeNote 各自產生一段符合台灣精神科門診病歷記載規範的心理治療紀錄草稿（必須用繁體中文），",
     getDualTherapyNoteRules_(),
     isVi
-      ? "6. 若家長的問題中含有越南語文字，請在 translatedOtherDetail 提供精確的繁體中文翻譯；若無則留空字串。"
+      ? `6. 若${readerLabel}的問題中含有越南語文字，請在 translatedOtherDetail 提供精確的繁體中文翻譯；若無則留空字串。`
       : "6. translatedOtherDetail 請留空字串。",
-    "7. condensedNote（選填）：僅當【家長的問題與狀況】中的「其他狀況補充」超過約 160 字時，請將補充敘述濃縮為 140 字以內的繁體中文重點（保留關鍵症狀、用藥疑問與家長核心訴求，禁止腦補、禁止 Emoji、禁止重複日期或『看診／拿藥』等欄位）；若未超過 160 字請留空字串 \"\"。",
+    `7. condensedNote（選填）：僅當【${readerLabel}的問題與狀況】中的「其他狀況補充」超過約 160 字時，請將補充敘述濃縮為 140 字以內的繁體中文重點（保留關鍵症狀、用藥疑問與核心訴求，禁止腦補、禁止 Emoji、禁止重複日期或『看診／拿藥』等欄位）；若未超過 160 字請留空字串 ""。`,
     "",
-    `【家長的問題與狀況】\n${questionText || "（無）"}`,
+    `【${readerLabel}的問題與狀況】\n${questionText || "（無）"}`,
     "",
     articlesBlock ? `【候選文章】\n${articlesBlock}` : "【候選文章】\n（無）",
   ].join("\n");
@@ -480,9 +484,11 @@ function handleFollowUpChat_(
   history,
   candidates,
   lang,
-  existingContext
+  existingContext,
+  clinicType
 ) {
   const isVi = lang === "vi";
+  const isAdult = clinicType === "adult";
   if (!message) {
     return {
       reply: isVi
@@ -505,7 +511,10 @@ function handleFollowUpChat_(
 
   const historyBlock = (history || [])
     .slice(-6)
-    .map((h) => `${h.role === "user" ? "家長" : "小幫手"}：${h.text}`)
+    .map(
+      (h) =>
+        `${h.role === "user" ? (isAdult ? "來診者" : "家長") : "小幫手"}：${h.text}`
+    )
     .join("\n");
 
   const ctx = existingContext || {};
@@ -518,13 +527,17 @@ function handleFollowUpChat_(
   const existingBlock = existingParts.join("\n\n");
 
   const prompt = [
-    "你是兒童青少年精神科門診的候診小幫手，正在與候診中的人對話。",
+    isAdult
+      ? "你是精神科門診的候診小幫手，正在與候診中的成人個案或陪同家屬對話。"
+      : "你是兒童青少年精神科門診的候診小幫手，正在與候診中的人對話。",
     isVi
       ? "【語言要求】對方使用越南語（Tiếng Việt），reply 請用自然溫暖的「越南語」回覆；supportiveNote、reEducativeNote 與 clinicalNote 必須使用「繁體中文」給醫師看。"
       : "【語言要求】請使用繁體中文回覆。",
     "",
     "【對象辨識】",
-    "- 依對話自動判斷對象為「家長」或「兒少本人」：對家長同理負荷、不指責；對兒少站在平輩角度、不說教也不幫父母站隊。",
+    isAdult
+      ? "- 依對話自動判斷對象為「成人個案本人」或「陪同家屬」：語氣尊重平穩、同理困擾與負荷、不說教。"
+      : "- 依對話自動判斷對象為「家長」或「兒少本人」：對家長同理負荷、不指責；對兒少站在平輩角度、不說教也不幫父母站隊。",
     "",
     "【對話策略（reply 60～130 字，自然如手機聊天）】",
     "- 不重複跳針：勿每輪都說「我會記下來給醫師」，勿重複相同安慰語或換句話逼問已答過／答「不知道」的問題。",
