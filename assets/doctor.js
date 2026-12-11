@@ -43,6 +43,8 @@
   const searchInput = document.getElementById("search-input");
   const clearSearchBtn = document.getElementById("clear-search-btn");
   const refreshBtn = document.getElementById("refresh-btn");
+  const notifyToggleBtn = document.getElementById("notify-toggle-btn");
+  const toastStack = document.getElementById("toast-stack");
   const lockBtn = document.getElementById("lock-btn");
   const lastUpdated = document.getElementById("last-updated");
 
@@ -55,6 +57,10 @@
     "家庭會談",
   ];
   const pinnedNurseCardIds = new Set();
+  const NOTIFY_STORAGE_KEY = "opd_intake_notify_enabled";
+  let intakeNotifyEnabled = localStorage.getItem(NOTIFY_STORAGE_KEY) === "1";
+  let hasBaselineSnapshot = false;
+  let prevRecordSnapshotMap = new Map();
 
   const nowDemo = Date.now();
   const DEMO_RECORDS = [
@@ -312,8 +318,109 @@
     }
   }
 
+  function buildRecordSnapshot(r) {
+    return {
+      visitType: String(r.visitType || "").trim(),
+      status: String(r.status || "").trim(),
+      hasSummary: Boolean(String(r.otherDetail || "").trim()),
+    };
+  }
+
+  function renderNotifyToggleBtn() {
+    if (!notifyToggleBtn) return;
+    notifyToggleBtn.textContent = intakeNotifyEnabled
+      ? "🔔 初診通知：開"
+      : "🔔 初診通知：關";
+    notifyToggleBtn.style.background = intakeNotifyEnabled ? "#ecfdf5" : "";
+    notifyToggleBtn.style.borderColor = intakeNotifyEnabled ? "#10b981" : "";
+    notifyToggleBtn.style.color = intakeNotifyEnabled ? "#065f46" : "";
+  }
+
+  function showIntakeToast(title, body) {
+    if (!toastStack) return;
+    const el = document.createElement("div");
+    el.className = "toast-item";
+    el.innerHTML = `
+      <div>
+        <div class="toast-title">${escapeHtml(title)}</div>
+        <div class="toast-body">${escapeHtml(body)}</div>
+      </div>
+      <button type="button" class="toast-close" aria-label="關閉">✕</button>
+    `;
+    el.querySelector(".toast-close").addEventListener("click", () => el.remove());
+    toastStack.appendChild(el);
+    setTimeout(() => {
+      if (el.parentNode) el.remove();
+    }, 6500);
+  }
+
+  function sendIntakeNotification(title, body, tagKey) {
+    if (!intakeNotifyEnabled) return;
+    showIntakeToast(title, body);
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        const n = new Notification(title, {
+          body: body,
+          tag: tagKey || "opd-intake-" + Date.now(),
+        });
+        n.onclick = () => {
+          window.focus();
+          n.close();
+        };
+      } catch (e) {}
+    }
+  }
+
+  function checkIntakeNotifications(records) {
+    const nextMap = new Map();
+    records.forEach((r) => {
+      if (r && r.id) {
+        nextMap.set(r.id, buildRecordSnapshot(r));
+      }
+    });
+
+    if (!hasBaselineSnapshot) {
+      hasBaselineSnapshot = true;
+      prevRecordSnapshotMap = nextMap;
+      return;
+    }
+
+    if (intakeNotifyEnabled) {
+      records.forEach((r) => {
+        if (!r || !r.id) return;
+        const cur = nextMap.get(r.id);
+        const prev = prevRecordSnapshotMap.get(r.id);
+        if (!cur || cur.status === "已看診") return;
+
+        const who =
+          [r.visitNo, r.childName].filter(Boolean).join(" ") || "未填姓名";
+        const isFirst = cur.visitType.startsWith("初診");
+        if (!isFirst) return;
+
+        const becameDone =
+          cur.status === "初診已問完" &&
+          (!prev || prev.status !== "初診已問完");
+        const gotSummary =
+          cur.hasSummary && prev && !prev.hasSummary;
+        if (becameDone || gotSummary) {
+          const msg = cur.hasSummary
+            ? `${cur.visitType}｜已回傳 SMDF 病歷整理`
+            : `${cur.visitType}｜初診表單已問完`;
+          sendIntakeNotification(
+            `✨ 初診問卷完成｜${who}`,
+            msg,
+            `opd-first-${r.id}-${cur.hasSummary ? "smdf" : "done"}`
+          );
+        }
+      });
+    }
+
+    prevRecordSnapshotMap = nextMap;
+  }
+
   function applyServerState(json) {
     if (Array.isArray(json.records)) {
+      checkIntakeNotifications(json.records);
       currentRecords = json.records;
     }
     if (typeof json.clinicOpen === "boolean") {
@@ -2134,6 +2241,36 @@
   }
   filterSelect.addEventListener("change", renderRecords);
   refreshBtn.addEventListener("click", () => fetchRecords(false));
+  if (notifyToggleBtn) {
+    renderNotifyToggleBtn();
+    notifyToggleBtn.addEventListener("click", async () => {
+      if (!intakeNotifyEnabled) {
+        if ("Notification" in window && Notification.permission === "default") {
+          try {
+            await Notification.requestPermission();
+          } catch (e) {}
+        }
+        intakeNotifyEnabled = true;
+        localStorage.setItem(NOTIFY_STORAGE_KEY, "1");
+        renderNotifyToggleBtn();
+        if ("Notification" in window && Notification.permission === "granted") {
+          showIntakeToast(
+            "🔔 已開啟初診回傳通知",
+            "初診病人完成表單或回傳 SMDF 病歷整理時，將顯示桌面通知與畫面提示。"
+          );
+        } else {
+          showIntakeToast(
+            "🔔 已開啟頁內初診提示",
+            "瀏覽器尚未允許桌面通知（僅顯示頁內提示），可於網址列左側開啟通知權限。"
+          );
+        }
+      } else {
+        intakeNotifyEnabled = false;
+        localStorage.setItem(NOTIFY_STORAGE_KEY, "0");
+        renderNotifyToggleBtn();
+      }
+    });
+  }
 
   initAuth();
 })();

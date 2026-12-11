@@ -1017,16 +1017,20 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs, summaryText) 
   const cleanSummary =
     rawSummary && !/^AI整理請求失敗/.test(rawSummary) ? rawSummary : "";
 
-  const fillMissingIdentity = (rowIdx0) => {
+  const fillMissingIdentity = (rowIdx0, upgradeCheckinType) => {
     const patch = {};
     const curVisitNo = String(rows[rowIdx0][COL.VISIT_NO - 1] || "").trim();
     const curName = String(rows[rowIdx0][COL.CHILD_NAME - 1] || "").trim();
+    const curVisitType = String(rows[rowIdx0][COL.VISIT_TYPE - 1] || "").trim();
     if (!curVisitNo && normalizedVisitNo) {
       patch[COL.VISIT_NO] = normalizedVisitNo;
       patch[COL.QUEUE_ORDER] = targetOrder;
     }
     if (!curName && targetName) {
       patch[COL.CHILD_NAME] = targetName;
+    }
+    if (upgradeCheckinType && (!curVisitType || curVisitType === "插卡報到")) {
+      patch[COL.VISIT_TYPE] = "初診(表單直填)";
     }
     if (cleanSummary) {
       patch[COL.OTHER_DETAIL] = cleanSummary;
@@ -1040,7 +1044,7 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs, summaryText) 
     matchedPendingIdx !== -1 ? matchedPendingIdx : fallbackPendingIdx;
   if (finalIdx !== -1) {
     applyTransition_(sheet, rows, finalIdx, "初診已問完", nowMs, false);
-    fillMissingIdentity(finalIdx);
+    fillMissingIdentity(finalIdx, true);
     return {
       matched: true,
       id: String(rows[finalIdx][COL.ID - 1] || ""),
@@ -1048,10 +1052,21 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs, summaryText) 
   }
 
   if (existingOtherIdx !== -1) {
-    fillMissingIdentity(existingOtherIdx);
+    const existingStatus = String(
+      rows[existingOtherIdx][COL.STATUS - 1] || ""
+    ).trim();
+    const existingVisitType = String(
+      rows[existingOtherIdx][COL.VISIT_TYPE - 1] || ""
+    ).trim();
+    const isCheckinPlaceholder =
+      !existingVisitType || existingVisitType === "插卡報到";
+    if (existingStatus === "待看診" && isCheckinPlaceholder) {
+      applyTransition_(sheet, rows, existingOtherIdx, "初診已問完", nowMs, false);
+    }
+    fillMissingIdentity(existingOtherIdx, true);
     return {
       matched: true,
-      alreadyHandled: true,
+      alreadyHandled: !(existingStatus === "待看診" && isCheckinPlaceholder),
       id: String(rows[existingOtherIdx][COL.ID - 1] || ""),
     };
   }
