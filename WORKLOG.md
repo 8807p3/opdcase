@@ -245,6 +245,8 @@
 2. **診間看板新增「初診完成」可選式通知（桌面 Notification ＋ 右下角 Toast，無提示音）**（`doctor.html`、`assets/doctor.js`、`assets/style.css`）
    - 工具列新增 `🔔 初診通知：關／開` 開關（`localStorage` 各自記憶每台電腦偏好，遞增 `style.css?v=26`、`doctor.js?v=42`）。
    - 僅針對 `初診` 個案在狀態轉為 `初診已問完` 或回傳 `SMDF` 病歷整理時，跳出瀏覽器桌面通知（點擊自動聚焦回看板）與頁內 Toast 浮動提示（不影響複診與純插卡紀錄，無提示音）；已於 `f1cf96c` 推送至 `origin/main`。
+3. **取消「叫號建卡」，避免未報到空號干擾看診畫面**（`gas/SheetService.gs`）
+   - 修改 `patient_called`：當 HIS 叫號的號碼在今日看板尚無資料（未插卡報到、也未填寫問卷）時，直接忽略該次叫號（回傳 `ignored_unregistered_call`），不再憑空建立 `"叫號建卡"` 幽靈卡，也不會將目前 `看診中` 的個案擠掉結案；GAS 部署更新至 **`@54`**。
 
 
 

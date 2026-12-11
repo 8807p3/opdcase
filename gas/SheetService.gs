@@ -891,18 +891,8 @@ function handleCheckinBridge_(sheet, eventType, kseq, eventTime, nowMs) {
       return { ok: true, id: id, action: "transitioned_to_consulting" };
     }
 
-    finishOtherConsultingRows_(sheet, rows, dateStr, -1, nowMs);
-    const id = generateRecordId_(nowMs);
-    const row = buildNewRowArray_({
-      nowMs: nowMs,
-      id: id,
-      status: "看診中",
-      visitType: "叫號建卡",
-      visitNo: `${kseq}號`,
-      lang: "zh",
-    });
-    sheet.appendRow(row);
-    return { ok: true, id: id, action: "created_consulting" };
+    // 僅切換看板上已存在（已插卡報到或已填問卷）的個案，避免未報到空號產生「叫號建卡」幽靈卡或打斷目前看診
+    return { ok: true, id: "", action: "ignored_unregistered_call" };
   }
 
   return { ok: false, error: "不支援的 bridge 事件：" + eventType };
