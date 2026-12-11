@@ -228,4 +228,23 @@
 2. **三份初診 Google Form 綁定 GAS 全數接通與索引修正**（外部表單 GAS 專案）
    - 透過瀏覽器檢視確認 `Config` 之 `FIRST_VISIT_CHILD_URL` 對應 **家屬版 `20260903`**（`1Ck0TEZ7...` / GAS `1aBwNibX...`），另同步整合 **學生教學版 `20261113`**（`1OYkAUmb...` / GAS `1y8YeHjg...`）與 **成人版 `0620`**（`1FGfpTnP...` / GAS `15K3WJ0Y...`）。
    - 三支表單 GAS 皆已加入 `notifyOpdPanelDone()`（在呼叫 OpenAI 前優先通知看板，避免等待 AI 回應延遲），並將原本依固定陣列索引抓姓名／病歷號／診號改為**依題目標題關鍵字比對**（防止選填題漏填導致索引位移與少送題目給 AI）及修正收件者尾端逗號，皆已透過 `clasp push -f` 推送上線。
+3. **院方報到程式（`OPD Nurse`）當天掛號無法報到 Bug 與 Log 機制追查紀錄**（`OPD Nurse/TECH_MEMO.md`、`OPD Nurse/LOG_PARSER_SPEC.md`）
+   - 透過 IL 靜態分析確認 `checkinclientv2_5200.exe` 之 `CheckInViewModel.SetPatientList` 複製了 `PatientSourceList` 快照，且未訂閱 `ReceivedNewRegister`（`reloadPatientListData` 亦為空實作、`ReceivedUpdateNewPatient` 無訂閱者），導致當天新掛號病人插卡找不到資料；已記錄現場應急操作（主畫面點 **`重載病患名單`** 或退出重登；舊版於 `Panel_ClincOnOff` 點 **`重新載入`**）與資訊室修補建議。
+   - 確認 `5200` 版 `EventLogger` 會透過背景 `Channel` 將事件以 JSON Lines 寫入 `C:\cm\log\CheckV2ClientLog\ClinicHistory\yyyy-MM-dd.json`（含插卡讀取、報到、叫號、排號與例外事件），已補入規格檔。
+
+---
+
+## 2026-12-11｜先插卡後填初診表單自動升級初診模式 ＋ 看板初診完成桌面通知
+
+### 完成項目
+
+1. **修正「先插卡報到、後填初診表單」未顯示初診模式問題**（`gas/SheetService.gs`）
+   - 先透過 `clasp clone` 至暫存目錄確認雲端與本機 GAS 版本一致後，修改 `markFirstVisitFormDone_()`：
+   - 當 `firstVisitFormDone` 比對到既有列且原為「插卡報到」占位列（或 `visitType` 為空）時，自動將 `visitType` 升級為 `"初診(表單直填)"`；若當時狀態為 `"待看診"`，同步轉換為 `"初診已問完"`（保留原有 `💳` 插卡報到時間），使看板正確呈現 `📋 初診病歷整理` 與 `複製 S / M / D / F`。
+   - 已通過 Node 語法檢查並以 `clasp push -f` ＋ `clasp deploy` 更新至正式 Deployment（版本 **`@53`**）。
+2. **診間看板新增「初診完成」可選式通知（桌面 Notification ＋ 右下角 Toast，無提示音）**（`doctor.html`、`assets/doctor.js`、`assets/style.css`）
+   - 工具列新增 `🔔 初診通知：關／開` 開關（`localStorage` 各自記憶每台電腦偏好，遞增 `style.css?v=26`、`doctor.js?v=42`）。
+   - 僅針對 `初診` 個案在狀態轉為 `初診已問完` 或回傳 `SMDF` 病歷整理時，跳出瀏覽器桌面通知（點擊自動聚焦回看板）與頁內 Toast 浮動提示（不影響複診與純插卡紀錄，無提示音）；已於 `f1cf96c` 推送至 `origin/main`。
+
+
 
