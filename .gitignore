@@ -2,3 +2,19 @@
 __pycache__/
 *.pyc
 gas/.clasp.json
+
+# 本機設定與憑證（嚴禁提交至公開 Repo）
+bridge/bridge.config.json
+*.local.json
+.env
+.env.*
+*.pem
+*.key
+
+# 院方內部程式、文件與暫存檔
+OPD Nurse/
+*.exe
+*.dll
+*.docx
+*.log
+2026-*.txt
