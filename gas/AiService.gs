@@ -388,7 +388,7 @@ function callGeminiJson_(prompt, responseSchema, temperature, actionLabel) {
   return null;
 }
 
-function generateBlogGuide_(questionText, candidates, lang, clinicType) {
+function generateBlogGuide_(questionText, candidates, lang, clinicType, isDiscuss) {
   if (!questionText && (!candidates || candidates.length === 0)) {
     return null;
   }
@@ -417,7 +417,9 @@ function generateBlogGuide_(questionText, candidates, lang, clinicType) {
       ? "2. 若 suitable 為 true，請『只根據提供的文章內容』用越南語撰寫一段 200～300 字的導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「Xem thêm thông tin tại liên kết bên dưới:」"
       : "2. 若 suitable 為 true，請『只根據提供的文章內容』撰寫一段 200～300 字的繁體中文導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「更多資訊請點選下面連結：」",
     "3. selectedUrls 請填入最相關的 1～2 篇文章連結（必須完全符合上方提供的連結）。",
-    `4. followUpQuestion（選填）：只有在「${readerLabel}的問題寫得比較籠統（例如『最近不太好』、『情緒不好』）且需要幫醫師釐清重點」時，才提出「唯一 1 個」最核心、好回答的釐清問題（嚴禁一題塞多個問號）；若只是單純穩定回診／拿藥、問題已明確、或已有適合文章導讀，請直接留空字串 ""，不要硬擠問題。`,
+    isDiscuss
+      ? `4. followUpQuestion（本個案勾選了「要與醫師討論」，請務必幫醫師收集細節）：請針對目前資訊缺口提出「唯一 1 個」最核心、好回答的釐清問題（嚴禁因為已有文章導讀就留空，嚴禁一題塞多個問號）。優先順序：(1) 若未說明想討論什麼或寫得籠統，問「這次最想和醫師討論或解決哪一件事？」(2) 若勾選副作用或忘記／抗拒吃藥卻無細節，問「大概服藥後多久出現不適，或主要是忘記還是抗拒吃藥？」(3) 若勾選情緒／行為／人際問題卻無背景，問「這陣子大概持續多久了，主要發生在學校還是家裡？」(4) 唯有在時間、情境與訴求都已寫得非常完整時才可留空字串 ""。`
+      : `4. followUpQuestion（選填）：只有在「${readerLabel}的問題寫得比較籠統（例如『最近不太好』、『情緒不好』）且需要幫醫師釐清重點」時，才提出「唯一 1 個」最核心、好回答的釐清問題（嚴禁一題塞多個問號）；若只是單純穩定回診／拿藥、問題已明確、或已有適合文章導讀，請直接留空字串 ""，不要硬擠問題。`,
     "5. 請同時在 supportiveNote 與 reEducativeNote 各自產生一段符合台灣精神科門診病歷記載規範的心理治療紀錄草稿（必須用繁體中文），",
     getDualTherapyNoteRules_(),
     isVi
@@ -518,7 +520,9 @@ function handleFollowUpChat_(
     .join("\n");
 
   const ctx = existingContext || {};
+  const isDiscuss = ctx.q1 === "要與醫師討論";
   const existingParts = [];
+  if (ctx.q1) existingParts.push(`Q1看診狀況：${ctx.q1}`);
   if (ctx.issues) existingParts.push(`初始勾選問題：${ctx.issues}`);
   if (ctx.otherDetail) existingParts.push(`先前補充紀錄：\n${ctx.otherDetail}`);
   if (ctx.therapyNote) {
@@ -541,7 +545,9 @@ function handleFollowUpChat_(
     "",
     "【對話策略（reply 60～130 字，自然如手機聊天）】",
     "- 不重複跳針：勿每輪都說「我會記下來給醫師」，勿重複相同安慰語或換句話逼問已答過／答「不知道」的問題。",
-    "- A 補充病情：先簡短同理辛苦，再確認已記錄；先前對話已問過 1 次病史即止，勿連續盤問細節。",
+    isDiscuss
+      ? "- A 補充病情（要與醫師討論個案）：先簡短同理辛苦，再確認已記錄。為協助接診醫師掌握完整病史，請視目前尚缺的資訊追問「唯一 1 個」具體好回答的細節（最多追問 2～3 輪病史即止，勿重複問已答過或答「不知道」的問題）。優先補齊這 4 項缺口之一：① 何時開始／頻率持續多久、② 主要發生情境（學校 vs 家裡／早晚時段）、③ 與服藥或漏吃藥的關聯、④ 今天最想優先解決的目標。若上述重點已清楚或對方語氣想結束，則溫暖收尾不再追問。"
+      : "- A 補充病情：先簡短同理辛苦，再確認已記錄；先前對話已問過 1 次病史即止，勿連續盤問細節。",
     "- B 抒發／閒聊：先簡短鏡映感受，點到為止不分析；僅在對方仍在傾訴時順勢輕問 1 個具體生活小問題，若對方語氣已收斂（道謝／簡短附和／無其他事）則溫暖收尾、不要再硬拋問題。",
     articlesBlock
       ? "- C 推薦文章：僅在對方主動提問或聊出新困擾且下方文章高度切合時，於 selectedUrls 填 1 篇連結；簡短回覆或純抒發時 selectedUrls 必須為 []。reply 內嚴禁出現任何網址。"

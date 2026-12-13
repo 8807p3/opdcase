@@ -30,6 +30,7 @@
   const firstVisitFormLink = document.getElementById("first-visit-form-link");
   const firstVisitMissingUrl = document.getElementById("first-visit-missing-url");
   const parentOtherInput = document.getElementById("parent-other");
+  const q1DiscussHint = document.getElementById("q1-discuss-hint");
   const q2CondDetailInput = document.getElementById("q2-cond-detail");
   const statusStableRadio = document.getElementById("recent-stable");
   const statusUnstableRadio = document.getElementById("recent-unstable");
@@ -357,6 +358,15 @@
       if (cb.value === "其他" && isOtherChecked) {
         parentOtherInput.focus();
       }
+    });
+  });
+
+  // Q1 "要與醫師討論" hint toggle
+  document.querySelectorAll('input[name="q1"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      if (!q1DiscussHint) return;
+      const isDiscuss = radio.value === "要與醫師討論" && radio.checked;
+      q1DiscussHint.classList.toggle("hidden", !isDiscuss);
     });
   });
 

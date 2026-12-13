@@ -543,7 +543,8 @@ function doPost(e) {
         payload.questionText,
         payload.candidates,
         lang,
-        clinicType
+        clinicType,
+        d.q1 === "要與醫師討論"
       );
     }
 

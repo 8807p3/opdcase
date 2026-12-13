@@ -375,11 +375,12 @@ function getFollowUpContext_(sheet, targetId) {
   const rows = sheet.getDataRange().getValues();
   const idx = findRowIndexById_(rows, targetId);
   if (idx === -1) {
-    return { issues: "", otherDetail: "", hasCondensed: false, therapyNote: "" };
+    return { q1: "", issues: "", otherDetail: "", hasCondensed: false, therapyNote: "" };
   }
   const r = rows[idx];
   const parsedDetail = splitOtherDetail_(r[COL.OTHER_DETAIL - 1]);
   return {
+    q1: String(r[COL.Q1 - 1] || "").trim(),
     issues: String(r[COL.ISSUES - 1] || "").trim(),
     otherDetail: parsedDetail.original,
     hasCondensed: Boolean(parsedDetail.condensed),

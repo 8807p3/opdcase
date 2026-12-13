@@ -51,6 +51,8 @@ window.CLINIC_I18N = {
     optQ1NotStarted: "尚未開始服藥",
     optQ1Stable: "狀況穩定，回診拿藥即可",
     optQ1Discuss: "要與醫師討論",
+    msgQ1DiscussHint:
+      "💬 建議於下方「其他補充」簡述想討論的問題；送出後小幫手也會再幫醫師多問 1～2 個細節供參考。",
     lblQ2: "Q2：假日是否服藥？",
     optQ2NotStarted: "尚未服藥",
     optQ2Yes: "有",
@@ -189,6 +191,8 @@ window.CLINIC_I18N = {
     optQ1NotStarted: "Chưa bắt đầu uống thuốc",
     optQ1Stable: "Tình trạng ổn định, chỉ đến lấy thuốc",
     optQ1Discuss: "Cần trao đổi với bác sĩ",
+    msgQ1DiscussHint:
+      "💬 Bạn có thể ghi ngắn gọn điều muốn hỏi ở mục Ghi chú thêm bên dưới; sau khi gửi, trợ lý sẽ hỏi thêm 1–2 chi tiết để bác sĩ chuẩn bị trước.",
     lblQ2: "Q2: Cuối tuần / ngày nghỉ có uống thuốc không?",
     optQ2NotStarted: "Chưa uống thuốc",
     optQ2Yes: "Có",
