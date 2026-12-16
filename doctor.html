@@ -119,9 +119,12 @@
         <div class="inline-row">
           <select id="filter-status" style="width:auto;">
             <option value="active">僅顯示：未結案（看診／待看／測驗）</option>
-            <option value="med_only">僅顯示：回診拿藥（未結案）</option>
+            <option value="med_only">僅顯示：快速拿藥（未結案）</option>
             <option value="all">顯示全部</option>
             <option value="已看診">僅顯示：已看診</option>
+          </select>
+          <select id="filter-tag" style="width:auto;" title="依診間標籤篩選或排除個案（記憶於本機瀏覽器）">
+            <option value="">🏷️ 全部標籤</option>
           </select>
           <div style="position:relative;display:inline-flex;align-items:center;">
             <input type="text" id="search-input" placeholder="🔍 搜診號或姓名 (Esc清空)" style="width:240px;padding-right:32px;" />
@@ -141,6 +144,6 @@
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
   <script src="./assets/config.js?v=24"></script>
-  <script src="./assets/doctor.js?v=42"></script>
+  <script src="./assets/doctor.js?v=44"></script>
 </body>
 </html>

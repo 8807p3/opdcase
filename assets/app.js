@@ -30,6 +30,7 @@
   const firstVisitFormLink = document.getElementById("first-visit-form-link");
   const firstVisitMissingUrl = document.getElementById("first-visit-missing-url");
   const parentOtherInput = document.getElementById("parent-other");
+  const patientAbsentCheckbox = document.getElementById("patient-absent");
   const q1DiscussHint = document.getElementById("q1-discuss-hint");
   const q2CondDetailInput = document.getElementById("q2-cond-detail");
   const statusStableRadio = document.getElementById("recent-stable");
@@ -294,7 +295,11 @@
     const isFirst =
       document.querySelector('input[name="visitCategory"]:checked')?.value ===
       "first";
-    if (isFirst || parentInputs.some((el) => el.checked)) {
+    if (
+      isFirst ||
+      parentInputs.some((el) => el.checked) ||
+      (patientAbsentCheckbox && patientAbsentCheckbox.checked)
+    ) {
       firstParentInput.setCustomValidity("");
       return true;
     }
@@ -345,6 +350,7 @@
           parentCheckboxes.forEach((other) => {
             if (other !== cb) other.checked = false;
           });
+          if (patientAbsentCheckbox) patientAbsentCheckbox.checked = false;
         } else if (parentSelfCheckbox) {
           parentSelfCheckbox.checked = false;
         }
@@ -360,6 +366,15 @@
       }
     });
   });
+  if (patientAbsentCheckbox) {
+    patientAbsentCheckbox.addEventListener("change", () => {
+      if (patientAbsentCheckbox.checked && parentSelfCheckbox) {
+        parentSelfCheckbox.checked = false;
+      }
+      syncPillStyles();
+      validateParentSelection();
+    });
+  }
 
   // Q1 "要與醫師討論" hint toggle
   document.querySelectorAll('input[name="q1"]').forEach((radio) => {
@@ -520,7 +535,14 @@
         ? parentOtherInput.value.trim() || "其他家長"
         : el.value
     );
-    const parent = parentChoices.join("、");
+    const isProxy = Boolean(
+      patientAbsentCheckbox && patientAbsentCheckbox.checked
+    );
+    const parent = isProxy
+      ? parentChoices.length > 0
+        ? `${parentChoices.join("、")}前來`
+        : "家屬前來"
+      : parentChoices.join("、");
 
     const q1 = document.querySelector('input[name="q1"]:checked')?.value || "";
     const q2Choice =

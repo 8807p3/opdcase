@@ -40,6 +40,7 @@
 
   const recordsList = document.getElementById("records-list");
   const filterSelect = document.getElementById("filter-status");
+  const tagFilterSelect = document.getElementById("filter-tag");
   const searchInput = document.getElementById("search-input");
   const clearSearchBtn = document.getElementById("clear-search-btn");
   const refreshBtn = document.getElementById("refresh-btn");
@@ -153,6 +154,43 @@
 
   const PIN_STORAGE_KEY = "clinic_doctor_pin";
   const ROLE_STORAGE_KEY = "clinic_dashboard_role";
+  const TAG_FILTER_STORAGE_KEY = "clinic_dashboard_tag_filter";
+  let selectedTagFilter = localStorage.getItem(TAG_FILTER_STORAGE_KEY) || "";
+
+  function renderTagFilterOptions() {
+    if (!tagFilterSelect) return;
+    const uniqueTags = Array.from(
+      new Set(doctorTags.map((t) => String(t || "").trim()).filter(Boolean))
+    );
+    if (selectedTagFilter.startsWith("only:") || selectedTagFilter.startsWith("exclude:")) {
+      const savedTag = selectedTagFilter.replace(/^(only|exclude):/, "");
+      if (savedTag && !uniqueTags.includes(savedTag)) {
+        uniqueTags.push(savedTag);
+      }
+    }
+    const onlyOptions = uniqueTags
+      .map(
+        (t) =>
+          `<option value="only:${escapeHtml(t)}">僅看：${escapeHtml(t)}</option>`
+      )
+      .join("");
+    const excludeOptions = uniqueTags
+      .map(
+        (t) =>
+          `<option value="exclude:${escapeHtml(t)}">未標記：${escapeHtml(t)}</option>`
+      )
+      .join("");
+
+    tagFilterSelect.innerHTML =
+      `<option value="">🏷️ 全部標籤</option>` +
+      (onlyOptions
+        ? `<optgroup label="僅顯示有標記">${onlyOptions}</optgroup>`
+        : "") +
+      (excludeOptions
+        ? `<optgroup label="排除已標記（找尚未處理）">${excludeOptions}</optgroup>`
+        : "");
+    tagFilterSelect.value = selectedTagFilter;
+  }
 
   function formatVisitNo(raw) {
     const v = String(raw || "").trim();
@@ -442,6 +480,7 @@
     }
     if (Array.isArray(json.doctorTags) && json.doctorTags.length > 0) {
       doctorTags = json.doctorTags;
+      renderTagFilterOptions();
     }
     if (doctorHeaderDesc && json.publicConfig) {
       const customDesc = (json.publicConfig.MSG_DOCTOR_DESC || "").trim();
@@ -755,7 +794,13 @@
     const headParts = [];
     if (r.parent) {
       const p = clean(r.parent);
-      if (p) headParts.push(p === "獨自前來" ? "獨自前來" : `${p}陪同`);
+      if (p) {
+        if (p === "獨自前來" || p.endsWith("前來")) {
+          headParts.push(p);
+        } else {
+          headParts.push(`${p}陪同`);
+        }
+      }
     }
     const medText = clean(formatHolidayMed(r.q2));
     if (medText) headParts.push(medText);
@@ -1233,12 +1278,24 @@
       }
       return r.status === filter;
     });
+    const tagFiltered = selectedTagFilter
+      ? filtered.filter((r) => {
+          const tags = Array.isArray(r.doctorTags) ? r.doctorTags : [];
+          if (selectedTagFilter.startsWith("only:")) {
+            return tags.includes(selectedTagFilter.slice(5));
+          }
+          if (selectedTagFilter.startsWith("exclude:")) {
+            return !tags.includes(selectedTagFilter.slice(8));
+          }
+          return true;
+        })
+      : filtered;
     const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
     const searched = q
-      ? filtered.filter((r) =>
+      ? tagFiltered.filter((r) =>
           `${r.visitNo || ""} ${r.childName || ""}`.toLowerCase().includes(q)
         )
-      : filtered;
+      : tagFiltered;
     const list = sortRecords(searched);
 
     if (list.length === 0) {
@@ -1593,6 +1650,12 @@
                 ${
                   r.selfHarm
                     ? `<span class="badge badge-danger" style="margin-left:4px;">⚠️ 自傷風險</span>`
+                    : ""
+                }
+                ${
+                  String(r.parent || "") !== "獨自前來" &&
+                  String(r.parent || "").endsWith("前來")
+                    ? `<span class="badge" style="margin-left:4px;background:#fef3c7;color:#92400e;font-weight:600;font-size:0.72rem;padding:2px 7px;" title="僅家屬前來">👤 僅家屬</span>`
                     : ""
                 }
                 ${
@@ -2240,6 +2303,14 @@
     toggleFvModeBtn.addEventListener("click", toggleFirstVisitMode);
   }
   filterSelect.addEventListener("change", renderRecords);
+  if (tagFilterSelect) {
+    renderTagFilterOptions();
+    tagFilterSelect.addEventListener("change", () => {
+      selectedTagFilter = tagFilterSelect.value;
+      localStorage.setItem(TAG_FILTER_STORAGE_KEY, selectedTagFilter);
+      renderRecords();
+    });
+  }
   refreshBtn.addEventListener("click", () => fetchRecords(false));
   if (notifyToggleBtn) {
     renderNotifyToggleBtn();

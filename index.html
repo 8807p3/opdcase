@@ -102,6 +102,9 @@
                 <label class="option-pill"><input type="checkbox" name="parent" value="其他" /> <span data-i18n="optOther">其他</span></label>
               </div>
               <input type="text" id="parent-other" class="hidden" style="margin-top: 8px;" data-i18n-ph="phParentOther" placeholder="請填寫稱謂（例如：阿嬤、姑姑）" />
+              <div style="margin-top: 8px;">
+                <label class="option-pill"><input type="checkbox" id="patient-absent" /> <span data-i18n="optPatientAbsent">僅家屬前來</span></label>
+              </div>
             </div>
           </section>
 
@@ -113,7 +116,7 @@
             <label class="field-label" data-i18n="lblQ1">Q1：這次來看診，小朋友的狀況都還好嗎？</label>
             <div class="check-list">
               <label class="option-pill"><input type="radio" name="q1" value="尚未開始服藥" required /> <span data-i18n="optQ1NotStarted">尚未開始服藥</span></label>
-              <label class="option-pill"><input type="radio" name="q1" value="狀況穩定，回診拿藥即可" /> <span data-i18n="optQ1Stable">狀況穩定，回診拿藥即可</span></label>
+              <label class="option-pill"><input type="radio" name="q1" value="狀況穩定，快速拿藥即可" /> <span data-i18n="optQ1Stable">狀況穩定，快速拿藥即可</span></label>
               <label class="option-pill"><input type="radio" name="q1" value="要與醫師討論" /> <span data-i18n="optQ1Discuss">要與醫師討論</span></label>
             </div>
             <div id="q1-discuss-hint" class="alert alert-info hidden" style="margin-top:8px;" data-i18n="msgQ1DiscussHint">💬 建議於下方「其他補充」簡述想討論的問題；送出後小幫手也會再幫醫師多問 1～2 個細節供參考。</div>
@@ -255,8 +258,8 @@
   </div>
 
   <script src="./assets/config.js?v=22"></script>
-  <script src="./assets/i18n.js?v=24"></script>
+  <script src="./assets/i18n.js?v=25"></script>
   <script src="./assets/search.js?v=22"></script>
-  <script src="./assets/app.js?v=25"></script>
+  <script src="./assets/app.js?v=26"></script>
 </body>
 </html>
