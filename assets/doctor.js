@@ -1272,8 +1272,14 @@
       if (filter === "med_only") {
         const isFirst = String(r.visitType || "").startsWith("初診");
         const q1Str = String(r.q1 || "");
+        const hasIssues =
+          r.recentStatus === "狀況仍不穩定" ||
+          (Array.isArray(r.issues) && r.issues.length > 0) ||
+          Boolean(r.selfHarm);
         const isMedOnly =
-          !isFirst && (q1Str.includes("拿藥") || q1Str.includes("領藥"));
+          !isFirst &&
+          !hasIssues &&
+          (q1Str.includes("拿藥") || q1Str.includes("領藥"));
         return r.status !== "已看診" && isMedOnly;
       }
       return r.status === filter;
