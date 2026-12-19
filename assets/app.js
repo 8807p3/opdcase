@@ -1237,6 +1237,104 @@
   // Restore saved child name before initial validation & language setup
   loadSavedChildName();
 
+  // Progressive-enhancement voice input (Web Speech API)
+  const SpeechRecognitionCtor =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+  const voiceOtherBtn = document.getElementById("voice-other-btn");
+  const voiceChatBtn = document.getElementById("voice-chat-btn");
+  const voiceFallbackHint = document.getElementById("voice-fallback-hint");
+
+  if (!SpeechRecognitionCtor) {
+    if (voiceFallbackHint) voiceFallbackHint.classList.remove("hidden");
+  } else {
+    let activeRec = null;
+    let activeBtn = null;
+
+    const resetVoiceBtn = (btn) => {
+      if (!btn) return;
+      if (btn === voiceOtherBtn) {
+        btn.textContent = t("btnVoiceInput");
+      } else {
+        btn.textContent = "🎤";
+      }
+      btn.style.background = "";
+      btn.style.color = "";
+      btn.style.borderColor = "";
+    };
+
+    const bindVoiceButton = (btn, targetInput) => {
+      if (!btn || !targetInput) return;
+      btn.classList.remove("hidden");
+      btn.addEventListener("click", () => {
+        if (activeRec && activeBtn === btn) {
+          try {
+            activeRec.stop();
+          } catch (e) {}
+          return;
+        }
+        if (activeRec) {
+          try {
+            activeRec.abort();
+          } catch (e) {}
+        }
+        const rec = new SpeechRecognitionCtor();
+        rec.lang = currentLang === "vi" ? "vi-VN" : "zh-TW";
+        rec.interimResults = false;
+        rec.continuous = false;
+        activeRec = rec;
+        activeBtn = btn;
+
+        btn.textContent =
+          btn === voiceOtherBtn ? t("btnVoiceListening") : "⏹";
+        btn.style.background = "#fee2e2";
+        btn.style.color = "#b91c1c";
+        btn.style.borderColor = "#fca5a5";
+
+        rec.onresult = (event) => {
+          const transcript = Array.from(event.results || [])
+            .map((r) => (r[0] && r[0].transcript) || "")
+            .join("")
+            .trim();
+          if (!transcript) return;
+          const cur = targetInput.value.trim();
+          targetInput.value = cur ? `${cur} ${transcript}` : transcript;
+          targetInput.dispatchEvent(new Event("input", { bubbles: true }));
+          targetInput.focus();
+        };
+        rec.onerror = (event) => {
+          if (
+            event &&
+            (event.error === "not-allowed" ||
+              event.error === "service-not-allowed")
+          ) {
+            if (voiceFallbackHint) {
+              voiceFallbackHint.textContent = t("hintVoiceBlocked");
+              voiceFallbackHint.classList.remove("hidden");
+            }
+          }
+        };
+        rec.onend = () => {
+          resetVoiceBtn(btn);
+          if (activeRec === rec) {
+            activeRec = null;
+            activeBtn = null;
+          }
+        };
+
+        try {
+          rec.start();
+        } catch (e) {
+          resetVoiceBtn(btn);
+          activeRec = null;
+          activeBtn = null;
+        }
+      });
+    };
+
+    bindVoiceButton(voiceOtherBtn, otherDetailInput);
+    bindVoiceButton(voiceChatBtn, chatInput);
+  }
+
   // Initialize language (saved preference or browser Vietnamese detection)
   let initLang = "zh";
   try {

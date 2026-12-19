@@ -85,6 +85,10 @@ window.CLINIC_I18N = {
     selfHarmAlert:
       "<strong>⚠️ 緊急關懷提醒：</strong><br />若孩子近期有自傷行為或強烈情緒危機，請<strong>立即告知診間護理人員或醫師</strong>優先處理。<br />衛福部 24 小時安心專線：<strong>1925</strong>（依舊愛我）。",
     lblOtherDetail: "其他補充（需要討論的狀況、想問醫師的問題或調整藥物）",
+    btnVoiceInput: "🎤 語音輸入",
+    btnVoiceListening: "⏹ 聆聽中…（點此停止）",
+    hintVoiceFallback: "💡 可直接點手機鍵盤右下角的麥克風進行語音輸入",
+    hintVoiceBlocked: "⚠️ 此瀏覽器未允許麥克風，請改用手機鍵盤的麥克風進行語音輸入",
     phOtherDetail:
       "例如：最近寫作業拖拉、吃藥後中午食慾不好、想問假日要不要吃藥…",
     optNeedCert: "需要評估、診斷證明",
@@ -236,6 +240,10 @@ window.CLINIC_I18N = {
     selfHarmAlert:
       "<strong>⚠️ Lưu ý khẩn cấp:</strong><br />Nếu trẻ gần đây có hành vi tự làm hại bản thân hoặc khủng hoảng cảm xúc mạnh, vui lòng <strong>báo ngay cho điều dưỡng hoặc bác sĩ tại phòng khám</strong> để được ưu tiên hỗ trợ.<br />Đường dây nóng tâm lý Đài Loan (24/7): <strong>1925</strong>.",
     lblOtherDetail: "Ghi chú thêm (vấn đề cần trao đổi, câu hỏi cho bác sĩ hoặc điều chỉnh thuốc)",
+    btnVoiceInput: "🎤 Nhập giọng nói",
+    btnVoiceListening: "⏹ Đang nghe… (bấm để dừng)",
+    hintVoiceFallback: "💡 Bạn có thể bấm biểu tượng micro trên bàn phím điện thoại để nhập giọng nói",
+    hintVoiceBlocked: "⚠️ Trình duyệt chưa cho phép micro, vui lòng dùng micro trên bàn phím điện thoại",
     phOtherDetail:
       "Ví dụ: gần đây làm bài tập chậm, uống thuốc xong trưa không muốn ăn, hỏi về việc uống thuốc cuối tuần…",
     optNeedCert: "Cần đánh giá tâm lý / giấy chứng nhận chẩn đoán",
