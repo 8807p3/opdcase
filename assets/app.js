@@ -10,8 +10,10 @@
 
   const visitNoInput = document.getElementById("visit-no");
   const childNameInput = document.getElementById("child-name");
+  const patientAgeInput = document.getElementById("patient-age");
   const clearSavedNameBtn = document.getElementById("clear-saved-name-btn");
   const CHILD_NAME_STORAGE_KEY = "clinic_saved_child_name";
+  const PATIENT_AGE_STORAGE_KEY = "clinic_saved_patient_age";
   const headerDescEl = document.getElementById("header-desc");
   const closedBannerEl = document.getElementById("closed-banner");
   const firstVisitPanel = document.getElementById("first-visit-panel");
@@ -432,6 +434,17 @@
 
   otherDetailInput.addEventListener("input", scheduleSearch);
   liveSearchInput.addEventListener("input", scheduleSearch);
+  if (patientAgeInput) {
+    patientAgeInput.addEventListener("input", scheduleSearch);
+  }
+
+  function getPatientAge() {
+    if (!patientAgeInput) return "";
+    const raw = patientAgeInput.value.trim();
+    const n = Number(raw);
+    if (!raw || !Number.isFinite(n) || n < 1 || n > 120) return "";
+    return String(Math.round(n));
+  }
 
   function getSelectedIssues() {
     return issueCheckboxes
@@ -490,7 +503,8 @@
       const posts = await window.BlogSearch.searchBlogPosts(
         freeText,
         4,
-        selectedIssues
+        selectedIssues,
+        { age: getPatientAge() }
       );
       if (posts.length > 0) {
         liveArticlesHint.textContent = t("liveHintFound", posts.length);
@@ -522,12 +536,14 @@
         : rawVisitNo
       : "";
     const rawChildName = childNameInput ? childNameInput.value.trim() : "";
+    const age = getPatientAge();
     const displayName = [formattedVisitNo, rawChildName].filter(Boolean).join(" ");
-    return { formattedVisitNo, rawChildName, displayName };
+    return { formattedVisitNo, rawChildName, age, displayName };
   }
 
   function collectFormData(recommendedPosts) {
-    const { formattedVisitNo, rawChildName, displayName } = getIdentityFields();
+    const { formattedVisitNo, rawChildName, age, displayName } =
+      getIdentityFields();
     const parentChoices = Array.from(
       document.querySelectorAll('input[name="parent"]:checked')
     ).map((el) =>
@@ -578,6 +594,7 @@
       timestamp: new Date().toLocaleString("zh-TW", { hour12: false }),
       visitNo: formattedVisitNo,
       childName: rawChildName,
+      age,
       displayName,
       parent,
       q1,
@@ -758,19 +775,26 @@
     const contextIssues = lastSubmittedData
       ? (lastSubmittedData.issues || []).filter((i) => i !== "傷害自己")
       : [];
-    let matchedPosts = (await window.BlogSearch.searchBlogPosts(msg, 6, [])).filter(
-      (p) => !recommendedUrls.has(p.url)
-    );
+    const ageOpt = { age: lastSubmittedData?.age || getPatientAge() };
+    let matchedPosts = (
+      await window.BlogSearch.searchBlogPosts(msg, 6, [], ageOpt)
+    ).filter((p) => !recommendedUrls.has(p.url));
     if (matchedPosts.length === 0 && contextIssues.length > 0) {
       matchedPosts = (
-        await window.BlogSearch.searchBlogPosts(contextQuery, 6, contextIssues)
+        await window.BlogSearch.searchBlogPosts(
+          contextQuery,
+          6,
+          contextIssues,
+          ageOpt
+        )
       ).filter((p) => !recommendedUrls.has(p.url));
     }
     const rawCandidates = window.BlogSearch.getAiCandidates
       ? await window.BlogSearch.getAiCandidates(
           matchedPosts.length > 0 ? msg : contextQuery,
           10,
-          matchedPosts.length > 0 ? [] : contextIssues
+          matchedPosts.length > 0 ? [] : contextIssues,
+          ageOpt
         )
       : matchedPosts;
     const aiCandidates = rawCandidates
@@ -855,6 +879,7 @@
       timestamp: new Date().toLocaleString("zh-TW", { hour12: false }),
       visitNo: formattedVisitNo,
       childName: rawChildName,
+      age,
       displayName,
     };
     lastSubmittedData = data;
@@ -968,19 +993,28 @@
       return;
     }
 
-    const questionText = buildSearchQuery();
+    const age = getPatientAge();
+    const baseQuery = buildSearchQuery();
+    const questionText = age
+      ? `${baseQuery ? baseQuery + "\n" : ""}年齡：${age}歲`
+      : baseQuery;
     const selectedIssues = getSelectedIssues();
     const freeText = buildFreeTextQuery();
     const posts = await refreshRecommendedArticles();
     const aiCandidates =
       selectedIssues.length > 0 || freeText
         ? window.BlogSearch.getAiCandidates
-          ? await window.BlogSearch.getAiCandidates(freeText, 5, selectedIssues)
+          ? await window.BlogSearch.getAiCandidates(freeText, 5, selectedIssues, {
+              age,
+            })
           : posts
         : [];
     const data = collectFormData(posts);
     if (data.childName) {
       saveChildName(data.childName);
+    }
+    if (data.age) {
+      savePatientAge(data.age);
     }
     lastSubmittedData = data;
     currentRecordId = "";
@@ -1135,12 +1169,23 @@
     } catch (e) {}
   }
 
+  function savePatientAge(age) {
+    try {
+      localStorage.setItem(PATIENT_AGE_STORAGE_KEY, age);
+      if (clearSavedNameBtn) clearSavedNameBtn.classList.remove("hidden");
+    } catch (e) {}
+  }
+
   function loadSavedChildName() {
-    if (!childNameInput) return;
     try {
       const savedName = localStorage.getItem(CHILD_NAME_STORAGE_KEY) || "";
-      if (savedName) {
+      const savedAge = localStorage.getItem(PATIENT_AGE_STORAGE_KEY) || "";
+      if (childNameInput && savedName) {
         childNameInput.value = savedName;
+        if (clearSavedNameBtn) clearSavedNameBtn.classList.remove("hidden");
+      }
+      if (patientAgeInput && savedAge) {
+        patientAgeInput.value = savedAge;
         if (clearSavedNameBtn) clearSavedNameBtn.classList.remove("hidden");
       }
     } catch (e) {}
@@ -1150,10 +1195,14 @@
     clearSavedNameBtn.addEventListener("click", () => {
       try {
         localStorage.removeItem(CHILD_NAME_STORAGE_KEY);
+        localStorage.removeItem(PATIENT_AGE_STORAGE_KEY);
       } catch (e) {}
       if (childNameInput) {
         childNameInput.value = "";
         childNameInput.focus();
+      }
+      if (patientAgeInput) {
+        patientAgeInput.value = "";
       }
       clearSavedNameBtn.classList.add("hidden");
       validatePatientIdentity();

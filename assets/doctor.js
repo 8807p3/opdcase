@@ -1363,6 +1363,7 @@
           r.certDetail || ""
         );
         const checkinTime = (r.timing && r.timing.checkinTime) || "";
+        const patientAge = (r.timing && r.timing.age) || "";
 
         let liveTimerHtml = "";
         if (r.status === "看診中" && r.timing?.segStartMs) {
@@ -1656,6 +1657,13 @@
                   String(r.parent || "") !== "獨自前來" &&
                   String(r.parent || "").endsWith("前來")
                     ? `<span class="badge" style="margin-left:4px;background:#fef3c7;color:#92400e;font-weight:600;font-size:0.72rem;padding:2px 7px;" title="僅家屬前來">👤 僅家屬</span>`
+                    : ""
+                }
+                ${
+                  patientAge
+                    ? `<span class="badge" style="margin-left:4px;background:#f1f5f9;color:#475569;font-weight:600;font-size:0.72rem;padding:2px 6px;" title="自填年齡">${escapeHtml(
+                        patientAge
+                      )}歲</span>`
                     : ""
                 }
                 ${

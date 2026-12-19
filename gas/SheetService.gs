@@ -375,11 +375,15 @@ function getFollowUpContext_(sheet, targetId) {
   const rows = sheet.getDataRange().getValues();
   const idx = findRowIndexById_(rows, targetId);
   if (idx === -1) {
-    return { q1: "", issues: "", otherDetail: "", hasCondensed: false, therapyNote: "" };
+    return { age: "", q1: "", issues: "", otherDetail: "", hasCondensed: false, therapyNote: "" };
   }
   const r = rows[idx];
   const parsedDetail = splitOtherDetail_(r[COL.OTHER_DETAIL - 1]);
+  const rowDate = formatCellDate_(r[COL.DATE - 1]);
+  const rowTime = formatCellTime_(r[COL.SUBMIT_TIME - 1]);
+  const timing = parseTiming_(r[COL.TIMING_JSON - 1], rowDate, rowTime);
   return {
+    age: String(timing.age || "").trim(),
     q1: String(r[COL.Q1 - 1] || "").trim(),
     issues: String(r[COL.ISSUES - 1] || "").trim(),
     otherDetail: parsedDetail.original,
@@ -446,6 +450,7 @@ function buildNewRowArray_(params) {
     pauseMs: 0,
     checkinMs: Number(params.checkinMs) || 0,
     checkinTime: String(params.checkinTime || ""),
+    age: String(params.age || "").trim(),
     lang: params.lang || "zh",
   };
 
@@ -646,6 +651,7 @@ function mergeSubmittedRow_(sheet, rowIdx0, rowArr, params, nowMs) {
   const submitTimeStr = formatCellTime_(rowArr[COL.SUBMIT_TIME - 1]);
   const timing = parseTiming_(rowArr[COL.TIMING_JSON - 1], rowDate, submitTimeStr);
   timing.lang = params.lang || timing.lang || "zh";
+  if (params.age) timing.age = String(params.age).trim();
 
   const updates = {};
   updates[COL.TIMING_JSON] = JSON.stringify(timing);

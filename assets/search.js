@@ -142,6 +142,38 @@
     };
   }
 
+  function getAgeStage(ageVal) {
+    const n = Number(ageVal);
+    if (!Number.isFinite(n) || n <= 0 || n > 120) return "";
+    if (n <= 6) return "preschool";
+    if (n <= 12) return "elementary";
+    if (n <= 18) return "teen";
+    return "adult";
+  }
+
+  function applyAgeAdjustment(score, post, ageStage) {
+    if (!ageStage || score <= 0) return score;
+    const tags = post.tags || [];
+    const title = post.title || "";
+    const hasTag = (t) => tags.includes(t);
+    const hasTitle = (re) => re.test(title);
+    let delta = 0;
+    if (ageStage === "preschool") {
+      if (hasTag("學前") || hasTitle(/學前|幼兒園|大班|中班|小班/)) delta += 5;
+      if (hasTag("青春期") || hasTag("成人") || hasTitle(/國中|高中|高一|國一|青春期|成人/)) delta -= 6;
+    } else if (ageStage === "elementary") {
+      if (hasTag("學前") || hasTitle(/幼兒園|大班|小班/)) delta -= 3;
+      if (hasTag("青春期") || hasTag("成人") || hasTitle(/高中|高一|成人/)) delta -= 4;
+    } else if (ageStage === "teen") {
+      if (hasTag("青春期") || hasTitle(/國中|高中|高一|國一|青春期/)) delta += 5;
+      if (hasTag("學前") || hasTitle(/學前|幼兒園|大班|小班|中班/)) delta -= 6;
+    } else if (ageStage === "adult") {
+      if (hasTag("成人")) delta += 5;
+      if (hasTag("學前") || hasTitle(/學前|幼兒園|大班|小班|中班/)) delta -= 6;
+    }
+    return score + delta;
+  }
+
   async function searchBlogPosts(
     query,
     limit = 4,
@@ -154,6 +186,7 @@
 
     const minScore = options.minScore ?? 10;
     const minHits = options.minHits ?? 2;
+    const ageStage = getAgeStage(options.age);
     const totalPosts = posts.length || 1;
     const scored = [];
 
@@ -201,6 +234,8 @@
         }
       }
 
+      score = applyAgeAdjustment(score, post, ageStage);
+
       if (score >= minScore && hitCount >= minHits) {
         scored.push({ post, score });
       }
@@ -210,10 +245,16 @@
     return scored.slice(0, limit).map((item) => item.post);
   }
 
-  async function getAiCandidates(query, limit = 6, selectedIssues = []) {
+  async function getAiCandidates(
+    query,
+    limit = 6,
+    selectedIssues = [],
+    options = {}
+  ) {
     return searchBlogPosts(query, limit, selectedIssues, {
       minScore: 3,
       minHits: 1,
+      age: options.age,
     });
   }
 

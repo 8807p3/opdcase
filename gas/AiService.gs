@@ -412,7 +412,7 @@ function generateBlogGuide_(questionText, candidates, lang, clinicType, isDiscus
       ? `【語言要求】${readerLabel}使用越南語（Tiếng Việt），請將 summary 與 followUpQuestion 全部用自然溫暖的「越南語」撰寫；但 supportiveNote、reEducativeNote 與 translatedOtherDetail 必須使用「繁體中文」給醫師看。`
       : `【語言要求】${readerLabel}使用繁體中文，summary、followUpQuestion、supportiveNote 與 reEducativeNote 皆使用繁體中文。`,
     `請根據「${readerLabel}的問題與狀況」以及「候選文章內容」，嚴格遵守以下規則：`,
-    `1. 先判斷候選文章是否真的能回答${readerLabel}的問題。若只是擦邊球、不相關，或詢問高度個別化的調藥/劑量問題，請將 suitable 設為 false，不要硬塞文章。`,
+    `1. 先判斷候選文章是否真的能回答${readerLabel}的問題。若只是擦邊球、明顯錯齡（例如學前兒童推到高中／成人文章，或高中生推到幼兒園文章）、不相關，或詢問高度個別化的調藥/劑量問題，請將 suitable 設為 false，不要硬塞文章。若提供「年齡」，導讀與心理治療草稿也請對齊該發展階段。`,
     isVi
       ? "2. 若 suitable 為 true，請『只根據提供的文章內容』用越南語撰寫一段 200～300 字的導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「Xem thêm thông tin tại liên kết bên dưới:」"
       : "2. 若 suitable 為 true，請『只根據提供的文章內容』撰寫一段 200～300 字的繁體中文導讀，語氣溫暖好讀，禁止自行編造原文以外的醫療建議或劑量指示。結尾請固定加上：「更多資訊請點選下面連結：」",
@@ -522,6 +522,7 @@ function handleFollowUpChat_(
   const ctx = existingContext || {};
   const isDiscuss = ctx.q1 === "要與醫師討論";
   const existingParts = [];
+  if (ctx.age) existingParts.push(`年齡：${ctx.age}歲`);
   if (ctx.q1) existingParts.push(`Q1看診狀況：${ctx.q1}`);
   if (ctx.issues) existingParts.push(`初始勾選問題：${ctx.issues}`);
   if (ctx.otherDetail) existingParts.push(`先前補充紀錄：\n${ctx.otherDetail}`);

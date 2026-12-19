@@ -475,6 +475,7 @@ function doPost(e) {
         visitType: visitType,
         visitNo: String(d.visitNo || "").trim(),
         childName: String(d.childName || "").trim(),
+        age: String(d.age || "").trim(),
         doctorTags: "",
         lang: lang,
       };
@@ -589,6 +590,7 @@ function doPost(e) {
       visitType: "複診",
       visitNo: String(d.visitNo || "").trim(),
       childName: String(d.childName || "").trim(),
+      age: String(d.age || "").trim(),
       parent: d.parent || "",
       q1: d.q1 || "",
       q2: d.q2 || "",
