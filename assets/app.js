@@ -39,8 +39,6 @@
   );
   const recentIssuesBody = document.getElementById("recent-issues-body");
   const q2CondDetailInput = document.getElementById("q2-cond-detail");
-  const statusStableRadio = document.getElementById("recent-stable");
-  const statusUnstableRadio = document.getElementById("recent-unstable");
   const issueCheckboxes = Array.from(
     document.querySelectorAll('input[name="issues"]')
   );
@@ -432,21 +430,9 @@
     });
   });
 
-  // Recent status & checkboxes sync
-  statusStableRadio.addEventListener("change", () => {
-    if (statusStableRadio.checked) {
-      issueCheckboxes.forEach((cb) => (cb.checked = false));
-      selfHarmAlert.classList.add("hidden");
-      syncPillStyles();
-      refreshRecommendedArticles();
-    }
-  });
-
+  // Recent checkboxes sync (recentStatus is auto-derived on submit)
   issueCheckboxes.forEach((cb) => {
     cb.addEventListener("change", () => {
-      if (cb.checked) {
-        statusUnstableRadio.checked = true;
-      }
       selfHarmAlert.classList.toggle("hidden", !selfHarmCheckbox.checked);
       syncPillStyles();
       refreshRecommendedArticles();
@@ -607,12 +593,11 @@
         : q2Choice;
     const medDays = document.getElementById("med-days").value.trim();
 
-    const recentStatus = statusUnstableRadio.checked
-      ? "狀況仍不穩定"
-      : "表現不錯！狀況穩定";
     const issues = issueCheckboxes
       .filter((cb) => cb.checked)
       .map((cb) => cb.value);
+    const recentStatus =
+      issues.length > 0 ? "狀況仍不穩定" : "表現不錯！狀況穩定";
 
     const otherDetail = otherDetailInput.value.trim();
     const rawNeedCert = certCheckbox.checked;
