@@ -93,7 +93,7 @@ window.CLINIC_I18N = {
       "例如：最近寫作業拖拉、吃藥後中午食慾不好、想問假日要不要吃藥…",
     optNeedCert: "需要評估、診斷證明",
     optHasPaperForm: "📋 本次有帶紙本問卷／量表要繳交（需計分）",
-    phCertDetail: "請寫明用途或目的",
+    phCertDetail: "請寫明用途",
     secArticles: "📖 《314風神學院》衛教文章即時推薦",
     liveHintDefault:
       "勾選上方狀況或在下方輸入想問的問題，系統會自動從《314風神學院》推薦相關衛教文章。",
@@ -356,7 +356,7 @@ window.CLINIC_I18N_ADULT = {
       "<strong>⚠️ 緊急關懷提醒：</strong><br />若您近期有自傷念頭、傷害自己行為或強烈情緒危機，請<strong>立即告知診間護理人員或醫師</strong>優先處理。<br />衛福部 24 小時安心專線：<strong>1925</strong>（依舊愛我）。",
     phOtherDetail:
       "例如：最近睡眠品質不佳、工作或生活壓力大、想問藥物調整或副作用…",
-    phCertDetail: "請寫明用途或目的",
+    phCertDetail: "請寫明用途",
     phLiveSearch: "🔍 也可以直接輸入關鍵字搜尋文章（如：失眠、焦慮、憂鬱、自律神經）",
     sumParent: "陪同前來",
     sumQ2: "Q2 規律服藥 ／ 剩餘藥量",
