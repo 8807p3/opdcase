@@ -371,13 +371,25 @@ function mergeOtherDetail_(original, condensed) {
   return orig ? `${orig}\n[HIS濃縮] ${cond}` : `[HIS濃縮] ${cond}`;
 }
 
+function findRowNumberById_(sheet, targetId) {
+  const idStr = String(targetId || "").trim();
+  if (!idStr) return -1;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return -1;
+  const match = sheet
+    .getRange(2, COL.ID, lastRow - 1, 1)
+    .createTextFinder(idStr)
+    .matchEntireCell(true)
+    .findNext();
+  return match ? match.getRow() : -1;
+}
+
 function getFollowUpContext_(sheet, targetId) {
-  const rows = sheet.getDataRange().getValues();
-  const idx = findRowIndexById_(rows, targetId);
-  if (idx === -1) {
+  const rowNum = findRowNumberById_(sheet, targetId);
+  if (rowNum === -1) {
     return { age: "", q1: "", issues: "", otherDetail: "", hasCondensed: false, therapyNote: "" };
   }
-  const r = rows[idx];
+  const r = sheet.getRange(rowNum, 1, 1, HEADERS.length).getValues()[0];
   const parsedDetail = splitOtherDetail_(r[COL.OTHER_DETAIL - 1]);
   const rowDate = formatCellDate_(r[COL.DATE - 1]);
   const rowTime = formatCellTime_(r[COL.SUBMIT_TIME - 1]);
@@ -400,12 +412,12 @@ function updateRowOnFollowUp_(
   newTitles,
   newCondensedNote
 ) {
-  const rows = sheet.getDataRange().getValues();
-  const idx = findRowIndexById_(rows, targetId);
-  if (idx === -1) return;
+  const rowNum = findRowNumberById_(sheet, targetId);
+  if (rowNum === -1) return;
+  const rowArr = sheet.getRange(rowNum, 1, 1, HEADERS.length).getValues()[0];
 
   if (noteText || newCondensedNote) {
-    const parsedDetail = splitOtherDetail_(rows[idx][COL.OTHER_DETAIL - 1]);
+    const parsedDetail = splitOtherDetail_(rowArr[COL.OTHER_DETAIL - 1]);
     const nextOriginal = noteText
       ? parsedDetail.original
         ? `${parsedDetail.original}\n${noteText}`
@@ -413,20 +425,20 @@ function updateRowOnFollowUp_(
       : parsedDetail.original;
     const nextCondensed = newCondensedNote || parsedDetail.condensed;
     const updated = mergeOtherDetail_(nextOriginal, nextCondensed);
-    sheet.getRange(idx + 1, COL.OTHER_DETAIL).setValue(updated);
+    sheet.getRange(rowNum, COL.OTHER_DETAIL).setValue(updated);
   }
   if (newTherapyNote) {
-    sheet.getRange(idx + 1, COL.THERAPY_NOTE).setValue(newTherapyNote);
+    sheet.getRange(rowNum, COL.THERAPY_NOTE).setValue(newTherapyNote);
   }
   if (newTitles && newTitles.length > 0) {
-    const existingTitles = String(rows[idx][COL.REC_TITLES - 1] || "")
+    const existingTitles = String(rowArr[COL.REC_TITLES - 1] || "")
       .split("；")
       .map((s) => s.trim())
       .filter(Boolean);
     newTitles.forEach((t) => {
       if (existingTitles.indexOf(t) === -1) existingTitles.push(t);
     });
-    sheet.getRange(idx + 1, COL.REC_TITLES).setValue(existingTitles.join("；"));
+    sheet.getRange(rowNum, COL.REC_TITLES).setValue(existingTitles.join("；"));
   }
 }
 
