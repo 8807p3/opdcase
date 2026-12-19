@@ -387,7 +387,7 @@ function findRowNumberById_(sheet, targetId) {
 function getFollowUpContext_(sheet, targetId) {
   const rowNum = findRowNumberById_(sheet, targetId);
   if (rowNum === -1) {
-    return { age: "", q1: "", issues: "", otherDetail: "", hasCondensed: false, therapyNote: "" };
+    return { age: "", parent: "", q1: "", issues: "", otherDetail: "", hasCondensed: false, therapyNote: "" };
   }
   const r = sheet.getRange(rowNum, 1, 1, HEADERS.length).getValues()[0];
   const parsedDetail = splitOtherDetail_(r[COL.OTHER_DETAIL - 1]);
@@ -396,6 +396,7 @@ function getFollowUpContext_(sheet, targetId) {
   const timing = parseTiming_(r[COL.TIMING_JSON - 1], rowDate, rowTime);
   return {
     age: String(timing.age || "").trim(),
+    parent: String(r[COL.PARENT - 1] || "").trim(),
     q1: String(r[COL.Q1 - 1] || "").trim(),
     issues: String(r[COL.ISSUES - 1] || "").trim(),
     otherDetail: parsedDetail.original,

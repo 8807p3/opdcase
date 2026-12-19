@@ -388,14 +388,26 @@ function callGeminiJson_(prompt, responseSchema, temperature, actionLabel) {
   return null;
 }
 
-function generateBlogGuide_(questionText, candidates, lang, clinicType, isDiscuss) {
+function generateBlogGuide_(
+  questionText,
+  candidates,
+  lang,
+  clinicType,
+  isDiscuss,
+  parentStr
+) {
   if (!questionText && (!candidates || candidates.length === 0)) {
     return null;
   }
 
   const isVi = lang === "vi";
   const isAdult = clinicType === "adult";
-  const readerLabel = isAdult ? "個案／家屬" : "家長";
+  const isSelf = String(parentStr || "").trim() === "獨自前來";
+  const readerLabel = isSelf
+    ? "你（個案本人）"
+    : isAdult
+    ? "個案／家屬"
+    : "家長";
   const articlesBlock = (candidates || [])
     .slice(0, 5)
     .map(
@@ -405,7 +417,9 @@ function generateBlogGuide_(questionText, candidates, lang, clinicType, isDiscus
     .join("\n\n");
 
   const prompt = [
-    isAdult
+    isSelf
+      ? "你是精神科門診的衛教導讀編輯，正在直接協助「獨自前來看診的個案本人」閱讀林醫師部落格《314風神學院》的文章。請用尊重、平實、平輩的語氣直接稱呼對方「你」，嚴禁把對方當成家長或稱呼「孩子」；即使原文是給家長看的，也要自然轉譯成對本人實用的理解角度。"
+      : isAdult
       ? "你是成人精神科門診的衛教導讀編輯，正在協助候診的個案或陪同家屬閱讀林醫師部落格《314風神學院》的文章。"
       : "你是兒童青少年精神科門診的衛教導讀編輯，正在協助候診的家長閱讀林醫師部落格《314風神學院》的文章。",
     isVi
@@ -520,9 +534,11 @@ function handleFollowUpChat_(
     .join("\n");
 
   const ctx = existingContext || {};
+  const isSelf = String(ctx.parent || "").trim() === "獨自前來";
   const isDiscuss = ctx.q1 === "要與醫師討論";
   const existingParts = [];
   if (ctx.age) existingParts.push(`年齡：${ctx.age}歲`);
+  if (ctx.parent) existingParts.push(`陪同狀況：${ctx.parent}`);
   if (ctx.q1) existingParts.push(`Q1看診狀況：${ctx.q1}`);
   if (ctx.issues) existingParts.push(`初始勾選問題：${ctx.issues}`);
   if (ctx.otherDetail) existingParts.push(`先前補充紀錄：\n${ctx.otherDetail}`);
@@ -540,7 +556,9 @@ function handleFollowUpChat_(
       : "【語言要求】請使用繁體中文回覆。",
     "",
     "【對象辨識】",
-    isAdult
+    isSelf
+      ? "- 本個案勾選「獨自前來」，對方就是個案本人。請直接以尊重、平實、平輩的語氣稱呼「你」，嚴禁把對方當成家長或稱呼「孩子」，也不要說教或幫父母站隊。"
+      : isAdult
       ? "- 依對話自動判斷對象為「成人個案本人」或「陪同家屬」：語氣尊重平穩、同理困擾與負荷、不說教。"
       : "- 依對話自動判斷對象為「家長」或「兒少本人」：對家長同理負荷、不指責；對兒少站在平輩角度、不說教也不幫父母站隊。",
     "",

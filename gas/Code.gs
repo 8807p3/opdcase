@@ -545,7 +545,8 @@ function doPost(e) {
         payload.candidates,
         lang,
         clinicType,
-        d.q1 === "要與醫師討論"
+        d.q1 === "要與醫師討論",
+        String(d.parent || "").trim()
       );
     }
 
