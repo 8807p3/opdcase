@@ -705,11 +705,7 @@ function mergeSubmittedRow_(sheet, rowIdx0, rowArr, params, nowMs) {
       updates[COL.CHILD_NAME] = params.childName;
     }
     if (params.parent) {
-      updates[COL.PARENT] = unionDelimitedList_(
-        rowArr[COL.PARENT - 1],
-        params.parent,
-        "、"
-      );
+      updates[COL.PARENT] = params.parent;
     }
     if (params.q1) updates[COL.Q1] = params.q1;
     if (params.q2) updates[COL.Q2] = params.q2;
