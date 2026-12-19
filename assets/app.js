@@ -576,9 +576,12 @@
       patientAbsentCheckbox && patientAbsentCheckbox.checked
     );
     const parent = isProxy
-      ? parentChoices.length > 0
-        ? `${parentChoices.join("、")}前來`
-        : "家屬前來"
+      ? (() => {
+          const proxyChoices = parentChoices.filter((p) => p !== "獨自前來");
+          return proxyChoices.length > 0
+            ? `${proxyChoices.join("、")}前來`
+            : "家屬前來";
+        })()
       : parentChoices.join("、");
 
     const q1 = document.querySelector('input[name="q1"]:checked')?.value || "";

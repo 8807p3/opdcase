@@ -1660,8 +1660,10 @@
                     : ""
                 }
                 ${
-                  String(r.parent || "") !== "獨自前來" &&
-                  String(r.parent || "").endsWith("前來")
+                  (() => {
+                    const pStr = String(r.parent || "").trim();
+                    return pStr && !pStr.includes("獨自") && pStr.endsWith("前來");
+                  })()
                     ? `<span class="badge" style="margin-left:4px;background:#fef3c7;color:#92400e;font-weight:600;font-size:0.72rem;padding:2px 7px;" title="僅家屬前來">👤 僅家屬</span>`
                     : ""
                 }
