@@ -295,4 +295,11 @@
    - `doctor.js`（`v=46`）之 `med_only` 篩選排除 `recentStatus === "狀況仍不穩定"`、有勾問題或 `selfHarm` 的個案（commit `76000e0`、`55d920c`、`3625966`、`ded83f2`）。
 4. **更新衛教文章缺口盤點**（`ARTICLE_LOG.md`）
    - 交叉比對 12/07～12/18 門診主訴與 `data/posts.json`（292 篇），補入 8 篇站內幾乎 0 篇的高頻／臨床新缺口（下午退藥、身障／鑑輔／WISC Q&A、反胃嘔吐瘦、不肯吞藥、強迫洗手／拔毛、夜驚夢遊惡夢、原廠 vs 學名藥、大小便退化）。
+5. **看診重點小卡顯示年齡 ＆ 漸進式增強語音輸入**（`index.html`、`assets/i18n.js`、`assets/app.js`）
+   - `renderSummaryCard()` 於初診／複診姓名後加上 `（X歲）`（越語 `(X tuổi)`，`app.js?v=30`）；於 `#other-detail` 與 `#chat-input` 加上 Web Speech API `🎤` 按鈕（自動切換 `zh-TW`/`vi-VN`；不支援或遭擋之 LINE 內建瀏覽器自動隱藏並提示改用手機鍵盤麥克風，`i18n.js?v=32`、`app.js?v=31`；commit `1c7f142`、`5cb5360`）。
+6. **追問 `TextFinder` 單列定位、獨自前來視角修正、Prompt 正向重構 ＆ 合併 `COL.PARENT` 覆蓋修正**（`gas/Code.gs`、`gas/SheetService.gs`、`gas/AiService.gs`、`assets/doctor.js`、`assets/app.js`）
+   - 新增 `findRowNumberById_()` 將 `getFollowUpContext_()` 與 `updateRowOnFollowUp_()` 改為單列定位讀寫，不再掃描整張表（GAS **`@59`**，commit `4b44fbc`）。
+   - `generateBlogGuide_()` 與 `handleFollowUpChat_()` 補傳 `parent`，修正「獨自前來」個案被誤稱為家長／孩子的視角問題，並將兩支函式與 `getTherapyNoteCoreRules_()` 重構為正向角色導向、切分「給讀者看」vs「給醫師看」區塊，保留健保禁詞／1925 安全／醫療邊界 3 條硬護欄（GAS **`@60`** → **`@61`**，commit `b50d927`、`679c648`）。
+   - 修正 `mergeSubmittedRow_()` 原先對 `COL.PARENT` 用 `unionDelimitedList_` 導致「僅家屬」與「獨自前來」混併之問題，改以最新填答覆蓋，並補齊看板 `僅家屬` 徽章防呆（`doctor.js?v=47`、`app.js?v=32`，GAS **`@62`**，commit `81711c4`、`3928464`）。
+
 
