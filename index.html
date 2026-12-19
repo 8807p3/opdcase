@@ -98,16 +98,16 @@
           <!-- 同來的家長 -->
           <section class="card">
             <div class="field-group">
-              <label class="field-label" data-i18n="lblParent">同來的家長（可複選）</label>
+              <label class="field-label" data-i18n="lblParent">今天誰來看診？（可複選）</label>
               <div class="option-grid">
                 <label class="option-pill"><input type="checkbox" name="parent" value="媽媽" /> <span data-i18n="optMom">媽媽</span></label>
                 <label class="option-pill"><input type="checkbox" name="parent" value="爸爸" /> <span data-i18n="optDad">爸爸</span></label>
-                <label class="option-pill"><input type="checkbox" name="parent" value="獨自前來" /> <span data-i18n="optSelf">獨自前來</span></label>
+                <label class="option-pill"><input type="checkbox" name="parent" value="獨自前來" /> <span data-i18n="optSelf">孩子／本人自己來（無家長陪同）</span></label>
                 <label class="option-pill"><input type="checkbox" name="parent" value="其他" /> <span data-i18n="optOther">其他</span></label>
               </div>
               <input type="text" id="parent-other" class="hidden" style="margin-top: 8px;" data-i18n-ph="phParentOther" placeholder="請填寫稱謂（例如：阿嬤、姑姑）" />
               <div style="margin-top: 8px;">
-                <label class="option-pill"><input type="checkbox" id="patient-absent" /> <span data-i18n="optPatientAbsent">僅家屬前來</span></label>
+                <label class="option-pill"><input type="checkbox" id="patient-absent" /> <span data-i18n="optPatientAbsent">孩子未到（僅家屬前來）</span></label>
               </div>
             </div>
           </section>
@@ -259,7 +259,7 @@
   </div>
 
   <script src="./assets/config.js?v=22"></script>
-  <script src="./assets/i18n.js?v=32"></script>
+  <script src="./assets/i18n.js?v=33"></script>
   <script src="./assets/search.js?v=25"></script>
   <script src="./assets/app.js?v=32"></script>
 </body>
