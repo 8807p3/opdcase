@@ -631,12 +631,17 @@
   }
 
   function renderSummaryCard(data) {
+    const ageSuffix = data.age
+      ? currentLang === "vi"
+        ? ` (${escapeHtml(data.age)} tuổi)`
+        : `（${escapeHtml(data.age)}歲）`
+      : "";
     if (data.visitCategory === "first") {
       summaryCard.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
           <strong style="font-size:1.15rem;">${escapeHtml(
             data.displayName || data.childName || t("sumUnfilled")
-          )}</strong>
+          )}${ageSuffix}</strong>
           <span class="badge badge-discuss">${escapeHtml(t("sumVisitFirst"))}</span>
         </div>
         <div class="summary-grid">
@@ -656,7 +661,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
         <strong style="font-size:1.15rem;">${escapeHtml(
           data.displayName || data.childName || t("sumUnfilled")
-        )}</strong>
+        )}${ageSuffix}</strong>
         ${statusBadge}
       </div>
       <div class="summary-grid">
