@@ -34,6 +34,10 @@
   const parentOtherInput = document.getElementById("parent-other");
   const patientAbsentCheckbox = document.getElementById("patient-absent");
   const q1DiscussHint = document.getElementById("q1-discuss-hint");
+  const toggleRecentIssuesBtn = document.getElementById(
+    "toggle-recent-issues-btn"
+  );
+  const recentIssuesBody = document.getElementById("recent-issues-body");
   const q2CondDetailInput = document.getElementById("q2-cond-detail");
   const statusStableRadio = document.getElementById("recent-stable");
   const statusUnstableRadio = document.getElementById("recent-unstable");
@@ -378,14 +382,45 @@
     });
   }
 
-  // Q1 "要與醫師討論" hint toggle
+  // Q1 "要與醫師討論" hint toggle & "快速拿藥" collapse recent issues
   document.querySelectorAll('input[name="q1"]').forEach((radio) => {
     radio.addEventListener("change", () => {
-      if (!q1DiscussHint) return;
-      const isDiscuss = radio.value === "要與醫師討論" && radio.checked;
-      q1DiscussHint.classList.toggle("hidden", !isDiscuss);
+      const val = radio.checked ? radio.value : "";
+      if (q1DiscussHint) {
+        q1DiscussHint.classList.toggle("hidden", val !== "要與醫師討論");
+      }
+      if (toggleRecentIssuesBtn && recentIssuesBody) {
+        const isQuickRefill = val === "狀況穩定，快速拿藥即可";
+        if (isQuickRefill) {
+          recentIssuesBody.classList.add("hidden");
+          toggleRecentIssuesBtn.classList.remove("hidden");
+          const checkedCount = issueCheckboxes.filter((cb) => cb.checked).length;
+          toggleRecentIssuesBtn.textContent =
+            checkedCount > 0
+              ? `▸ 已勾選 ${checkedCount} 項狀況（點此展開檢視）`
+              : t("btnExpandRecentIssues");
+        } else {
+          recentIssuesBody.classList.remove("hidden");
+          toggleRecentIssuesBtn.classList.add("hidden");
+        }
+      }
     });
   });
+
+  if (toggleRecentIssuesBtn && recentIssuesBody) {
+    toggleRecentIssuesBtn.addEventListener("click", () => {
+      const isHidden = recentIssuesBody.classList.toggle("hidden");
+      if (isHidden) {
+        const checkedCount = issueCheckboxes.filter((cb) => cb.checked).length;
+        toggleRecentIssuesBtn.textContent =
+          checkedCount > 0
+            ? `▸ 已勾選 ${checkedCount} 項狀況（點此展開檢視）`
+            : t("btnExpandRecentIssues");
+      } else {
+        toggleRecentIssuesBtn.textContent = t("btnCollapseRecentIssues");
+      }
+    });
+  }
 
   // Q2 "看狀況" toggle
   document.querySelectorAll('input[name="q2"]').forEach((radio) => {
