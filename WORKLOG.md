@@ -325,6 +325,9 @@
 6. **前台問卷標題還原與手機版基本資訊對齊修正**（`index.html`、`assets/i18n.js`、`assets/style.css`）
    - 還原 `lblParent` 標題為 `同來的家長（可複選）`（成人版 `陪同前來（可複選）`、越語 `Người đi cùng (có thể chọn nhiều)`），保留已釐清之 `optSelf`／`optPatientAbsent` 選項文案（`i18n.js?v=38`，commit `c138cd3`）。
    - 新增 `.identity-grid` 取代 inline flex，修正手機版（`≤520px`）`清除記憶` 折行撐高標籤導致輸入框上下錯位、`看診號` placeholder 截斷及 `年齡` 單獨拉滿整排的問題（`style.css?v=27`，commit `21a819b`）。
+7. **《314風神學院》去 AI 味修文計畫與 19 篇文章原地清理**（`ARTICLE_STYLE_PLAN.md`、Blogger 後台）
+   - 掃描全站 292 篇確認 2025–2026 指標暴衝為早年 3.5～4.5 倍，建立 [ARTICLE_STYLE_PLAN.md](ARTICLE_STYLE_PLAN.md)（emoji 不強求，鎖定破折號、`不是…而是…`、混搭隱喻、對稱模板與公式雞湯）。
+   - 於 Blogger 後台完成全部 **19 篇內容文**（第一批 5 篇、第二批 11 篇、第三批 3 篇）原地修改，全數 **破折號歸零**，原圖片、連結、網址與標籤皆完整保留（待 `sync-blog.yml` 同步更新 `data/posts.json`；目錄頁 `2023/09/adhd.html` 視需要再同步連結標題）。
 
 
 
