@@ -837,3 +837,53 @@ textarea {
     opacity: 1;
   }
 }
+
+.identity-grid {
+  display: grid;
+  grid-template-columns: 130px 1fr 96px;
+  gap: 10px;
+  align-items: end;
+}
+
+.identity-label {
+  display: block;
+  margin: 0 0 4px;
+}
+
+.identity-name-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 4px;
+  gap: 8px;
+}
+
+.identity-clear-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--primary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-decoration: underline;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .identity-grid {
+    grid-template-columns: 1fr 96px;
+  }
+  .identity-visit {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .identity-age {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .identity-name {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
