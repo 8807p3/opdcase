@@ -322,6 +322,9 @@
    - 保留原標題、內文、圖片與網址，為 8 篇成人／大學生向文章補貼 `成人` 標籤（全站 `成人` 標籤由 **9 篇 → 17 篇**），已同步 `data/posts.json`。
 5. **補齊 5 篇學前向舊文之 `學前` 標籤**（Blogger 後台、`data/posts.json`、`ARTICLE_LOG.md`）
    - 保留原標題、內文、圖片與網址，為 5 篇學前／幼兒園向文章（含 `1～6` 系列缺標的第 5、6 篇）補貼 `學前` 標籤（全站 `學前` 標籤由 **10 篇 → 15 篇**），已同步 `data/posts.json`。
+6. **前台問卷標題還原與手機版基本資訊對齊修正**（`index.html`、`assets/i18n.js`、`assets/style.css`）
+   - 還原 `lblParent` 標題為 `同來的家長（可複選）`（成人版 `陪同前來（可複選）`、越語 `Người đi cùng (có thể chọn nhiều)`），保留已釐清之 `optSelf`／`optPatientAbsent` 選項文案（`i18n.js?v=38`，commit `c138cd3`）。
+   - 新增 `.identity-grid` 取代 inline flex，修正手機版（`≤520px`）`清除記憶` 折行撐高標籤導致輸入框上下錯位、`看診號` placeholder 截斷及 `年齡` 單獨拉滿整排的問題（`style.css?v=27`，commit `21a819b`）。
 
 
 
