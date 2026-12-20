@@ -197,6 +197,12 @@
     return "adult";
   }
 
+  const HUB_URLS = [
+    "2021/11/blog-post_13.html",
+    "2023/09/adhd.html",
+    "2025/09/adhd-odd.html",
+  ];
+
   function applyAgeAdjustment(score, post, ageStage) {
     if (!ageStage || score <= 0) return score;
     const tags = post.tags || [];
@@ -281,6 +287,9 @@
       }
 
       score = applyAgeAdjustment(score, post, ageStage);
+      if (score > 0 && HUB_URLS.some((u) => (post.url || "").includes(u))) {
+        score *= 0.65;
+      }
 
       if (score >= minScore && hitCount >= minHits) {
         scored.push({ post, score });
