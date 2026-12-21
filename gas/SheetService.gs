@@ -40,6 +40,7 @@ function parseTiming_(rawJson, dateStr, submitTimeStr) {
           checkinTime: String(parsed.checkinTime || ""),
           calledMs: Number(parsed.calledMs) || 0,
           calledTime: String(parsed.calledTime || ""),
+          age: String(parsed.age || "").trim(),
           lang: String(parsed.lang || "zh"),
         };
       }
@@ -64,6 +65,7 @@ function parseTiming_(rawJson, dateStr, submitTimeStr) {
     checkinTime: "",
     calledMs: 0,
     calledTime: "",
+    age: "",
     lang: "zh",
   };
 }
