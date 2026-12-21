@@ -1369,6 +1369,7 @@
           r.certDetail || ""
         );
         const checkinTime = (r.timing && r.timing.checkinTime) || "";
+        const calledTime = (r.timing && r.timing.calledTime) || "";
         const patientAge = (r.timing && r.timing.age) || "";
 
         let liveTimerHtml = "";
@@ -1679,6 +1680,13 @@
                     ? `<span class="badge" style="margin-left:4px;background:#e0f2fe;color:#0369a1;font-weight:600;font-size:0.72rem;padding:2px 7px;" title="健保卡插卡報到時間：${escapeHtml(
                         checkinTime
                       )}">💳 ${escapeHtml(checkinTime.slice(0, 5))}</span>`
+                    : ""
+                }
+                ${
+                  calledTime && r.status !== "已看診"
+                    ? `<span class="badge" style="margin-left:4px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:600;font-size:0.72rem;padding:2px 7px;" title="HIS 叫號時間：${escapeHtml(
+                        calledTime
+                      )}">📢 ${escapeHtml(calledTime.slice(0, 5))}</span>`
                     : ""
                 }
                 ${

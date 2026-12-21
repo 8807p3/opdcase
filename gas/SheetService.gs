@@ -38,6 +38,8 @@ function parseTiming_(rawJson, dateStr, submitTimeStr) {
           pauseMs: Number(parsed.pauseMs) || 0,
           checkinMs: Number(parsed.checkinMs) || 0,
           checkinTime: String(parsed.checkinTime || ""),
+          calledMs: Number(parsed.calledMs) || 0,
+          calledTime: String(parsed.calledTime || ""),
           lang: String(parsed.lang || "zh"),
         };
       }
@@ -60,6 +62,8 @@ function parseTiming_(rawJson, dateStr, submitTimeStr) {
     pauseMs: 0,
     checkinMs: 0,
     checkinTime: "",
+    calledMs: 0,
+    calledTime: "",
     lang: "zh",
   };
 }
@@ -463,6 +467,8 @@ function buildNewRowArray_(params) {
     pauseMs: 0,
     checkinMs: Number(params.checkinMs) || 0,
     checkinTime: String(params.checkinTime || ""),
+    calledMs: Number(params.calledMs) || 0,
+    calledTime: String(params.calledTime || ""),
     age: String(params.age || "").trim(),
     lang: params.lang || "zh",
   };
@@ -898,16 +904,18 @@ function handleCheckinBridge_(sheet, eventType, kseq, eventTime, nowMs) {
   if (eventType === "patient_called") {
     if (idx !== -1) {
       const r = rows[idx];
-      const currentStatus = String(r[COL.STATUS - 1] || "");
-      const id = String(r[COL.ID - 1] || "");
-      if (currentStatus === "看診中") {
-        return { ok: true, id: id, action: "already_consulting" };
-      }
-      applyTransition_(sheet, rows, idx, "看診中", nowMs, true);
-      return { ok: true, id: id, action: "transitioned_to_consulting" };
+      const timing = parseTiming_(
+        r[COL.TIMING_JSON - 1],
+        formatCellDate_(r[COL.DATE - 1]),
+        formatCellTime_(r[COL.SUBMIT_TIME - 1])
+      );
+      timing.calledTime = timeStr;
+      timing.calledMs = nowMs;
+      sheet.getRange(idx + 1, COL.TIMING_JSON).setValue(JSON.stringify(timing));
+      return { ok: true, id: String(r[COL.ID - 1] || ""), action: "marked_called" };
     }
 
-    // 僅切換看板上已存在（已插卡報到或已填問卷）的個案，避免未報到空號產生「叫號建卡」幽靈卡或打斷目前看診
+    // 僅針對看板上已存在的個案標記叫號時間，不改變看診狀態、不打斷目前看診
     return { ok: true, id: "", action: "ignored_unregistered_call" };
   }
 
@@ -947,6 +955,10 @@ function mergePlaceholderOnVisitNoEdit_(sheet, rows, targetIdx0, newVisitNo, now
   if (phTiming.checkinTime && !targetTiming.checkinTime) {
     targetTiming.checkinTime = phTiming.checkinTime;
     targetTiming.checkinMs = phTiming.checkinMs;
+  }
+  if (phTiming.calledMs && phTiming.calledMs > (targetTiming.calledMs || 0)) {
+    targetTiming.calledTime = phTiming.calledTime;
+    targetTiming.calledMs = phTiming.calledMs;
   }
   if (phTiming.submitMs && (!targetTiming.submitMs || phTiming.submitMs < targetTiming.submitMs)) {
     targetTiming.submitMs = phTiming.submitMs;
