@@ -58,6 +58,34 @@
     "家庭會談",
   ];
   const pinnedNurseCardIds = new Set();
+  const postUrlMap = new Map();
+
+  function normalizeTitleKey(t) {
+    return String(t || "").replace(/\s+/g, "").trim();
+  }
+
+  function loadPostUrlMap() {
+    fetch("./data/posts.json", { cache: "no-cache" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const posts = data && Array.isArray(data.posts) ? data.posts : [];
+        posts.forEach((p) => {
+          if (p && p.title && p.url) {
+            postUrlMap.set(normalizeTitleKey(p.title), p.url);
+          }
+        });
+        if (
+          postUrlMap.size > 0 &&
+          dashboard &&
+          !dashboard.classList.contains("hidden") &&
+          typeof renderRecords === "function"
+        ) {
+          renderRecords();
+        }
+      })
+      .catch(() => {});
+  }
+  loadPostUrlMap();
   const NOTIFY_STORAGE_KEY = "opd_intake_notify_enabled";
   let intakeNotifyEnabled = localStorage.getItem(NOTIFY_STORAGE_KEY) === "1";
   let hasBaselineSnapshot = false;
@@ -897,6 +925,25 @@
     return `${getRocDateStr(r.date)}-已推薦衛教文章：${r.recommendedTitles.join(
       " ／ "
     )}`;
+  }
+
+  function renderRecommendedHtml(r) {
+    if (!r.recommendedTitles || r.recommendedTitles.length === 0) return "";
+    const linksHtml = r.recommendedTitles
+      .map((rawTitle) => {
+        const title = String(rawTitle || "").trim();
+        const url = postUrlMap.get(normalizeTitleKey(title));
+        if (url) {
+          return `<a href="${escapeHtml(
+            url
+          )}" target="_blank" rel="noopener" style="color:#1f6f78;text-decoration:underline;text-underline-offset:2px;">${escapeHtml(
+            title
+          )}</a>`;
+        }
+        return escapeHtml(title);
+      })
+      .join(" ／ ");
+    return `${escapeHtml(getRocDateStr(r.date))}-已推薦衛教文章：${linksHtml}`;
   }
 
   function parseFirstVisitSmdf(raw) {
@@ -1759,8 +1806,8 @@
               r.recommendedTitles &&
               r.recommendedTitles.length > 0
                 ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:4px;">
-                    <div style="flex:1;color:#64748b;font-size:0.84rem;">${escapeHtml(
-                      formatRecommendedText(r)
+                    <div style="flex:1;color:#64748b;font-size:0.84rem;">${renderRecommendedHtml(
+                      r
                     )}</div>
                     <button type="button" class="btn btn-quiet btn-sm copy-recommended-btn" data-rec-id="${escapeHtml(
                       r.id
