@@ -1037,7 +1037,10 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs, summaryText) 
   const cleanSummary =
     rawSummary && !/^AI整理請求失敗/.test(rawSummary) ? rawSummary : "";
 
-  const fillMissingIdentity = (rowIdx0, upgradeCheckinType) => {
+  const shouldUpgradeToFirstVisit = (vType) =>
+    !vType || vType === "插卡報到" || vType === "複診";
+
+  const fillMissingIdentity = (rowIdx0, upgradeVisitType) => {
     const patch = {};
     const curVisitNo = String(rows[rowIdx0][COL.VISIT_NO - 1] || "").trim();
     const curName = String(rows[rowIdx0][COL.CHILD_NAME - 1] || "").trim();
@@ -1049,11 +1052,19 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs, summaryText) 
     if (!curName && targetName) {
       patch[COL.CHILD_NAME] = targetName;
     }
-    if (upgradeCheckinType && (!curVisitType || curVisitType === "插卡報到")) {
+    if (upgradeVisitType && shouldUpgradeToFirstVisit(curVisitType)) {
       patch[COL.VISIT_TYPE] = "初診(表單直填)";
     }
     if (cleanSummary) {
-      patch[COL.OTHER_DETAIL] = cleanSummary;
+      const curOther = String(rows[rowIdx0][COL.OTHER_DETAIL - 1] || "").trim();
+      const prevTailMatch = curOther.match(/(\n---\n\[原填寫補充\][\s\S]*)$/);
+      if (prevTailMatch) {
+        patch[COL.OTHER_DETAIL] = `${cleanSummary}${prevTailMatch[1]}`;
+      } else if (curOther && !/^\s*S\s*[:：]/m.test(curOther)) {
+        patch[COL.OTHER_DETAIL] = `${cleanSummary}\n---\n[原填寫補充] ${curOther}`;
+      } else {
+        patch[COL.OTHER_DETAIL] = cleanSummary;
+      }
     }
     if (Object.keys(patch).length > 0) {
       writeRowCells_(sheet, rowIdx0 + 1, patch);
@@ -1078,15 +1089,15 @@ function markFirstVisitFormDone_(sheet, visitNo, childName, nowMs, summaryText) 
     const existingVisitType = String(
       rows[existingOtherIdx][COL.VISIT_TYPE - 1] || ""
     ).trim();
-    const isCheckinPlaceholder =
-      !existingVisitType || existingVisitType === "插卡報到";
-    if (existingStatus === "待看診" && isCheckinPlaceholder) {
+    const canUpgradeType = shouldUpgradeToFirstVisit(existingVisitType);
+    const shouldTransitionDone = existingStatus === "待看診" && canUpgradeType;
+    if (shouldTransitionDone) {
       applyTransition_(sheet, rows, existingOtherIdx, "初診已問完", nowMs, false);
     }
     fillMissingIdentity(existingOtherIdx, true);
     return {
       matched: true,
-      alreadyHandled: !(existingStatus === "待看診" && isCheckinPlaceholder),
+      alreadyHandled: !shouldTransitionDone,
       id: String(rows[existingOtherIdx][COL.ID - 1] || ""),
     };
   }
