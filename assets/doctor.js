@@ -841,8 +841,22 @@
 
     const tailParts = [];
     if (r.certDetail) {
-      const cert = clean(r.certDetail);
-      if (cert) tailParts.push(`評估／診斷證明：${cert}`);
+      const certItems = clean(r.certDetail)
+        .split(/[；;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const paperItems = certItems.filter((s) =>
+        /有帶紙本問卷|交問卷|需計分/.test(s)
+      );
+      const realCertItems = certItems.filter(
+        (s) => !/有帶紙本問卷|交問卷|需計分/.test(s)
+      );
+      if (realCertItems.length) {
+        tailParts.push(`評估／診斷證明：${realCertItems.join("；")}`);
+      }
+      if (paperItems.length) {
+        tailParts.push(paperItems.join("；"));
+      }
     }
 
     const rocDate = getRocDateStr(r.date);
