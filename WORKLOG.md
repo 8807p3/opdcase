@@ -337,6 +337,29 @@
    - 輕量修正 `2025/09/adhd-odd.html`（《ADHD ODD 準則對策》）：文首補 1 句定位說明、修 4 處筆誤／舊標題並同步 4 處含破折號的舊連結標題（保留 99/99 `href`、標籤 `FAQ`、破折號 0）。
    - 於 `assets/search.js`（`v=26`）新增 `HUB_URLS` 軟降權（`score *= 0.65`），涵蓋 `2021/11/blog-post_13.html`、`2023/09/adhd.html`、`2025/09/adhd-odd.html`，避免純目錄／索引頁搶走 AI 推薦名額（仍可透過直接關鍵字搜到）。原圖片、署名、連結、網址與標籤皆完整保留（待 `sync-blog.yml` 同步更新 `data/posts.json`）。
 
+---
+
+## 2026-12-21｜叫號解耦、初診誤選複診修正、追問摘要重構 ＆ 看板推薦文章可點擊
+
+### 完成項目
+
+1. **衛教文章草稿進度**（`ARTICLE_LOG.md`）
+   - 新增 ICNU/INCUP 任務啟動文章點子（`a3b6915`），並標記 P1 忘記吃藥文章（`8052cae`）與 P2 學習障礙文章（`b16a445`）完成草稿與潤飾。
+2. **HIS 叫號事件（`patient_called`）與 `看診中` 狀態完全解耦**（`gas/SheetService.gs`、`assets/doctor.js`、`doctor.html`）
+   - `parseTiming_`、`buildNewRowArray_` 與 `mergePlaceholderOnVisitNoEdit_` 新增 `calledMs` / `calledTime`（共存於 `TIMING_JSON`，維持 28 欄結構不變）。
+   - 護理師按叫號不再強制結束上一位或提早進入 `看診中`，僅在未結案卡片頭部 `💳 HH:mm` 旁顯示橘黃色 `📢 HH:mm` 徽章；實際開始看診改由看板手動點 `▶ 看診` 控制（GAS **`@63`**，commit `be0f852`）。
+3. **補回 `parseTiming_` 遺漏之 `age` 欄位**（`gas/SheetService.gs`）
+   - 避免個案後續插卡、叫號或切換狀態重寫 `TIMING_JSON` 時遺失自填年齡（GAS **`@64`**，commit `38e1533`）。
+4. **修正「誤選複診後補填初診表單」未升級初診與覆蓋補充問題**（`gas/SheetService.gs`）
+   - `markFirstVisitFormDone_()` 新增 `shouldUpgradeToFirstVisit`（涵蓋 `""`、`插卡報到`、`複診`），收到初診 Google Form 回傳時自動升級 `就診類型` 為 `初診(表單直填)`；若原狀態仍在 `待看診` 同步轉為 `初診已問完`。
+   - 若原 `OTHER_DETAIL` 已有非 SMDF 的家長補充文字，保留於 `\n---\n[原填寫補充] ...` 後方不洗掉（GAS **`@65`**，commit `cef5eaf`）。
+5. **HIS 看診摘要拆開「紙本問卷需計分」與「評估／診斷證明」**（`assets/doctor.js`、`doctor.html`）
+   - `formatChartSummary()` 於顯示層自動分離 `有帶紙本問卷需計分` 與證明內容（新舊紀錄皆適用），避免出現 `評估／診斷證明：有帶紙本問卷需計分；要給老師參考`（`doctor.js?v=49`，commit `a7ace12`）。
+6. **`clinicalNote` / `condensedNote` Prompt 正向重構為「增量 vs 完整快照」**（`gas/AiService.gs`）
+   - 解決多輪追問在 160 字內重複出現「家長補充／指出／待釐清」同義句連發問題：`clinicalNote` 改為接在既有紀錄後的新線索短語，`condensedNote` 在既有 `otherDetail` ＋ 本輪有新線索時即融合成 1 句 140 字內病歷摘要（GAS **`@66`**，commit `6b5390d`）。
+7. **診間看板已推薦衛教文章改為可點擊新分頁連結**（`assets/doctor.js`、`doctor.html`）
+   - 背景載入 `./data/posts.json` 建立 `postUrlMap`，點擊文章標題直接開新分頁前往部落格文章；右側 `複製` 按鈕維持純文字無網址（`doctor.js?v=50`，commit `e109dba`）。
+
 
 
 
