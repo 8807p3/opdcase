@@ -897,9 +897,12 @@
       if (visitNoInput) visitNoInput.reportValidity();
       return;
     }
-    const { formattedVisitNo, rawChildName, displayName } = getIdentityFields();
+    const { formattedVisitNo, rawChildName, age, displayName } = getIdentityFields();
     if (rawChildName) {
       saveChildName(rawChildName);
+    }
+    if (age) {
+      savePatientAge(age);
     }
     const data = {
       visitCategory: "first",
