@@ -1744,8 +1744,12 @@
                     : ""
                 }
                 ${
-                  calledTime && r.status !== "已看診"
-                    ? `<span class="badge" style="margin-left:4px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:600;font-size:0.72rem;padding:2px 7px;" title="HIS 叫號時間：${escapeHtml(
+                  calledTime
+                    ? `<span class="badge" style="margin-left:4px;${
+                        r.status === "已看診"
+                          ? "background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;"
+                          : "background:#fef3c7;color:#92400e;border:1px solid #f59e0b;"
+                      }font-weight:600;font-size:0.72rem;padding:2px 7px;" title="HIS 叫號時間：${escapeHtml(
                         calledTime
                       )}">📢 ${escapeHtml(calledTime.slice(0, 5))}</span>`
                     : ""
