@@ -365,3 +365,20 @@
 
 
 
+---
+
+## 2026-12-22｜叫號徽章保留顯示、一日一診配對／統計修正 ＆ AHK 狀態回報擴充
+
+### 完成項目
+
+1. **修正初診送出解構遺漏 `age` 導致無法跳轉問題**（commit `9a42d3d`）
+   - 補齊 `submitFirstVisit` 的 `age` 解構，解除初診送出後的跳轉阻塞。
+2. **已看診卡片保留淡灰 `📢 HH:mm` 叫號徽章**（`assets/doctor.js`、`doctor.html`）
+   - 移除 `calledTime && r.status !== "已看診"` 隱藏限制：未結案維持橘黃色 `📢 HH:mm`，`已看診` 改以淡灰底框顯示，保留追溯性且不干擾視線（`doctor.js?v=51`，commit `fbc9ff7`）。
+3. **移除 GAS `sessionSlot` 硬切限制，並將 `analytics.html` 改為一日一診中位數判定**（`gas/SheetService.gs`、`assets/analytics.js`、`analytics.html`）
+   - `findActiveRowByQueueOrder_` 與 `findActiveRowByName_` 移除 `sessionSlot` 過濾（保留函式簽章不變），解決跨 12:30 / 13:00 / 17:30 / 18:00 拖診時漏標 `📢` 與插卡重複建卡問題（先 `clasp pull` 確認與雲端一致，GAS 部署更新至 **`@67`**）。
+   - `assets/analytics.js` 新增 `rebuildDailySessionMap()`，改以當日所有報到時間的中位數判定整天診別（`< 12:30` 早診、`< 17:30` 午診、`≥ 17:30` 夜診），避免午診延至 19:30 被拆成兩診（`analytics.js?v=4`，commit `8b83067`）。
+4. **擴充 `OpdPanel_Lib.ahk` 狀態回報、修正 `SOAPWideAI.ahk` 燈號 bug 並新增說明文件**（`OpdPanel_Lib.ahk`、`SOAPWideAI.ahk`、`OPD_PANEL_LIB.md`）
+   - `OpdPanel_Lib.ahk`（維持 Big5 / CP950 編碼）：補上 `data.id` / `data.status`、新增 `OpdHttpPostJson()`（無 BOM UTF-8 bytes）、`OpdJsonEscape()`、`OpdSetStatus()`、`OpdStartConsult()`、`OpdMarkDone()`，並修正第 15 行註解漏掉 `;` 的問題。
+   - `SOAPWideAI.ahk`（維持 Big5 / CP950 編碼）：於 `Button抓資料:` 開頭將 `PsychEduLamp` 歸零為灰燈，避免查無資料或提前 `Return` 時殘留上一位綠燈。
+   - 新增 [OPD_PANEL_LIB.md](OPD_PANEL_LIB.md) 說明函式庫介面、編碼規範與 `SOAPWideAI.ahk` 按鈕串接範例。
