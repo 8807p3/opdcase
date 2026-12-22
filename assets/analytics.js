@@ -29,6 +29,7 @@
 
   let currentPin = "";
   let rawRecords = [];
+  let dailySessionMap = new Map();
 
   function escapeHtml(str) {
     return String(str || "")
@@ -70,13 +71,45 @@
     }
   }
 
-  function getSessionName(timeStr) {
+  function parseMinutes(timeStr) {
     const m = String(timeStr || "").match(/^(\d{1,2}):(\d{2})/);
-    if (!m) return "未定";
-    const mins = Number(m[1]) * 60 + Number(m[2]);
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+
+  function classifyMinutes(mins) {
+    if (mins === null || mins === undefined || isNaN(mins)) return "未定";
     if (mins < 12 * 60 + 30) return "早診";
     if (mins < 17 * 60 + 30) return "午診";
     return "夜診";
+  }
+
+  function rebuildDailySessionMap(records) {
+    const byDate = new Map();
+    (records || []).forEach((r) => {
+      const mins = parseMinutes(r.timestamp);
+      if (mins === null || !r.date) return;
+      if (!byDate.has(r.date)) byDate.set(r.date, []);
+      byDate.get(r.date).push(mins);
+    });
+    dailySessionMap = new Map();
+    byDate.forEach((arr, date) => {
+      arr.sort((a, b) => a - b);
+      const mid = Math.floor(arr.length / 2);
+      const med =
+        arr.length % 2 === 0 ? (arr[mid - 1] + arr[mid]) / 2 : arr[mid];
+      dailySessionMap.set(date, classifyMinutes(med));
+    });
+  }
+
+  function getSessionName(r) {
+    if (r && typeof r === "object") {
+      if (r.date && dailySessionMap.has(r.date)) {
+        return dailySessionMap.get(r.date);
+      }
+      return classifyMinutes(parseMinutes(r.timestamp));
+    }
+    return classifyMinutes(parseMinutes(r));
   }
 
   function calcStats(nums) {
@@ -105,7 +138,7 @@
     const sess = sessionFilter.value;
     const vtype = visitFilter.value;
     return rawRecords.filter((r) => {
-      if (sess !== "all" && getSessionName(r.timestamp) !== sess) return false;
+      if (sess !== "all" && getSessionName(r) !== sess) return false;
       const isFirst = String(r.visitType || "").startsWith("初診");
       if (vtype === "初診" && !isFirst) return false;
       if (vtype === "複診" && isFirst) return false;
@@ -172,7 +205,7 @@
     const totalSt = calcStats(list.map((r) => r.totalMinutes));
 
     const totalSessionKeys = new Set(
-      list.map((r) => `${r.date}_${getSessionName(r.timestamp)}`)
+      list.map((r) => `${r.date}_${getSessionName(r)}`)
     );
     const totalSessions = totalSessionKeys.size;
     const avgPerSession =
@@ -229,7 +262,7 @@
     const sessions = ["早診", "午診", "夜診"];
     sessionTbody.innerHTML = sessions
       .map((sName) => {
-        const sub = list.filter((r) => getSessionName(r.timestamp) === sName);
+        const sub = list.filter((r) => getSessionName(r) === sName);
         const sessCount = new Set(sub.map((r) => r.date)).size;
         const perSess =
           sessCount > 0 ? Math.round((sub.length / sessCount) * 10) / 10 : "-";
@@ -355,7 +388,7 @@
             (r) => `<tr>
             <td>${escapeHtml(r.date)}</td>
             <td>${escapeHtml((r.timestamp || "").slice(0, 5))}</td>
-            <td>${escapeHtml(getSessionName(r.timestamp))}</td>
+            <td>${escapeHtml(getSessionName(r))}</td>
             <td>${escapeHtml(r.visitNo || "-")}</td>
             <td>${escapeHtml(r.visitType || "-")}</td>
             <td>${escapeHtml((r.doctorTags || []).join(" ")) || "-"}</td>
@@ -398,7 +431,7 @@
         [
           r.date,
           (r.timestamp || "").slice(0, 5),
-          getSessionName(r.timestamp),
+          getSessionName(r),
           r.visitType,
           r.status,
           r.q1,
@@ -447,6 +480,7 @@
       analyticsNotice.textContent = "目前為離線模式（未設定 GAS_URL），無法讀取試算表資料。";
       analyticsNotice.classList.remove("hidden");
       rawRecords = [];
+      rebuildDailySessionMap(rawRecords);
       renderAll();
       return;
     }
@@ -489,6 +523,7 @@
       analyticsMain.classList.remove("hidden");
       analyticsNotice.classList.add("hidden");
       rawRecords = json.records || [];
+      rebuildDailySessionMap(rawRecords);
       renderAll();
     } catch (err) {
       if (analyticsMain.classList.contains("hidden")) {

@@ -560,10 +560,6 @@ function findActiveRowByQueueOrder_(
     if (candidateName && isNameConflict_(r[COL.CHILD_NAME - 1], candidateName)) {
       continue;
     }
-    if (sessionSlot) {
-      const rowSlot = getSessionSlot_(formatCellTime_(r[COL.SUBMIT_TIME - 1]));
-      if (rowSlot && rowSlot !== sessionSlot) continue;
-    }
     return i;
   }
   return -1;
@@ -580,10 +576,6 @@ function findActiveRowByName_(rows, dateStr, candidateName, sessionSlot, kseq) {
     if (normalizePersonName_(r[COL.CHILD_NAME - 1]) !== norm) continue;
     const rowQOrder = Number(r[COL.QUEUE_ORDER - 1]) || 999999;
     if (kseq < 999999 && rowQOrder < 999999 && rowQOrder !== kseq) continue;
-    if (sessionSlot) {
-      const rowSlot = getSessionSlot_(formatCellTime_(r[COL.SUBMIT_TIME - 1]));
-      if (rowSlot && rowSlot !== sessionSlot) continue;
-    }
     return i;
   }
   return -1;
