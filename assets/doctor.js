@@ -1718,7 +1718,7 @@
                 }
                 ${
                   r.selfHarm
-                    ? `<span class="badge badge-danger" style="margin-left:4px;">⚠️ 自傷風險</span>`
+                    ? `<span class="badge badge-danger" style="margin-left:4px;" title="個案勾選傷害自己，請優先關懷">自傷警示</span>`
                     : ""
                 }
                 ${
@@ -1761,7 +1761,7 @@
                 }
                 ${
                   hasQueueNameConflict
-                    ? `<span class="badge badge-danger" style="margin-left:4px;" title="有另一位不同姓名的個案填了相同看診號，請核對">⚠️ 同診號不同姓名</span>`
+                    ? `<span class="badge badge-danger" style="margin-left:4px;" title="有另一位不同姓名的個案填了相同看診號，請核對">⚠️ 撞號</span>`
                     : ""
                 }
                 ${
