@@ -944,12 +944,25 @@
     submitStatus.style.fontWeight = "";
     currentRecordId = res.id || "";
 
-    const targetUrl =
+    const rawTargetUrl =
       firstVisitMode === "self"
         ? target === "adult"
           ? (publicConfig.FIRST_VISIT_ADULT_URL || "").trim()
           : (publicConfig.FIRST_VISIT_CHILD_URL || "").trim()
         : "";
+
+    let targetUrl = rawTargetUrl;
+    if (rawTargetUrl && /docs\.google\.com\/forms\/.*\/viewform/i.test(rawTargetUrl)) {
+      try {
+        const u = new URL(rawTargetUrl);
+        u.searchParams.set("usp", "pp_url");
+        if (rawChildName) u.searchParams.set("entry.2055595166", rawChildName);
+        if (formattedVisitNo) u.searchParams.set("entry.1238801548", formattedVisitNo);
+        targetUrl = u.toString();
+      } catch (e) {
+        targetUrl = rawTargetUrl;
+      }
+    }
 
     if (res.ok) {
       submitStatus.className = "alert alert-info";
