@@ -94,15 +94,15 @@ window.CLINIC_I18N = {
     optNeedCert: "需要評估、診斷證明",
     optHasPaperForm: "📋 本次有帶紙本問卷／量表要繳交（需計分）",
     phCertDetail: "請寫明用途",
-    secArticles: "📖 《314風神學院》衛教文章即時推薦",
+    secArticles: "📖 衛教文章即時推薦",
     liveHintDefault:
-      "勾選上方狀況或在下方輸入想問的問題，系統會自動從《314風神學院》推薦相關衛教文章。",
+      "勾選上方狀況或在下方輸入想問的問題，系統會自動推薦相關衛教文章。",
     liveHintFound: (n) =>
-      `為您找到 ${n} 篇《314風神學院》相關文章，候診時可先點閱：`,
+      `為您找到 ${n} 篇相關衛教文章，候診時可先點閱：`,
     liveHintNone:
-      "目前沒有完全對應的部落格文章，您送出後可直接與醫師於診間討論。",
+      "目前沒有完全對應的衛教文章，您送出後可直接與醫師於診間討論。",
     phLiveSearch: "🔍 也可以直接輸入關鍵字搜尋文章（如：食慾、拖延、青春期）",
-    btnSubmit: "送出調查表",
+    btnSubmit: "送出",
     secSummary: "📋 看診重點小卡",
     btnEdit: "← 修改填寫內容",
     secResultGuide: "📖 衛教重點導讀與文章推薦",
@@ -123,13 +123,13 @@ window.CLINIC_I18N = {
       "📋 已為您整理好看診重點小卡，進診間時請出示此畫面給醫師參考。",
     statusNetErr:
       "⚠️ 網路傳送暫時異常，但您的看診重點小卡已整理完成，進診間時可直接出示此畫面給醫師。",
-    guideLoading: "🤖 正在為您閱讀《314風神學院》相關文章並整理重點…",
+    guideLoading: "🤖 正在為您閱讀相關衛教文章並整理重點…",
     guideLoadingSec: (s) =>
-      `🤖 正在為您閱讀《314風神學院》相關文章並整理重點…（已等待 ${s} 秒）`,
-    guideLinksLabel: "📖 延伸閱讀（《314風神學院》原文連結）：",
+      `🤖 正在為您閱讀相關衛教文章並整理重點…（已等待 ${s} 秒）`,
+    guideLinksLabel: "📖 延伸閱讀（原文連結）：",
     guideNotSuitable:
       "您的問題較為個別化，系統已完整記錄給醫師，看診時將由醫師親自為您解答與討論。",
-    guideDefaultLabel: "來自醫師部落格《314風神學院》：",
+    guideDefaultLabel: "推薦衛教文章：",
     guideRecordedOnly: "已記錄您的狀況，看診時將由醫師親自與您討論。",
     chatOfflineSaved:
       "已將您的補充記在看診重點小卡中！這個問題看診時將由醫師親自為您說明。",
@@ -159,7 +159,7 @@ window.CLINIC_I18N = {
     pageTitle: "Phiếu khảo sát trước khi khám｜Phòng khám Tâm thần Nhi & VTN",
     headerTitle: "Phiếu khảo sát trước khi khám (Nhi & Vị thành niên)",
     headerDesc:
-      "Phụ huynh vui lòng điền tình trạng gần đây của trẻ. Sau khi gửi, hệ thống sẽ gợi ý bài viết tham khảo từ blog bác sĩ (314風神學院).",
+      "Phụ huynh vui lòng điền tình trạng gần đây của trẻ. Sau khi gửi, hệ thống sẽ gợi ý bài viết giáo dục sức khỏe liên quan.",
     closedTitle: "🕒 Hiện ngoài giờ khám bệnh",
     closedBanner:
       "Hiện đang tạm ngưng nhận phiếu khảo sát trực tuyến. Vui lòng quét lại mã QR vào <strong>ngày khám bệnh</strong>.",
@@ -249,11 +249,11 @@ window.CLINIC_I18N = {
     optNeedCert: "Cần đánh giá tâm lý / giấy chứng nhận chẩn đoán",
     optHasPaperForm: "📋 Lần này có mang theo bảng câu hỏi/thang đo giấy cần nộp",
     phCertDetail: "Vui lòng ghi rõ mục đích",
-    secArticles: "📖 Gợi ý bài viết từ blog bác sĩ (314風神學院)",
+    secArticles: "📖 Gợi ý bài viết giáo dục sức khỏe",
     liveHintDefault:
       "Chọn tình trạng ở trên hoặc nhập câu hỏi, hệ thống sẽ tự động tìm bài viết liên quan (tiếng Trung).",
     liveHintFound: (n) =>
-      `Tìm thấy ${n} bài viết liên quan từ blog bác sĩ (314風神學院):`,
+      `Tìm thấy ${n} bài viết liên quan:`,
     liveHintNone:
       "Chưa có bài viết trùng khớp hoàn toàn, bác sĩ sẽ trao đổi trực tiếp với bạn khi vào khám.",
     phLiveSearch: "🔍 Hoặc nhập từ khóa để tìm bài viết (VD: ăn uống, bài tập, tức giận)",
@@ -285,7 +285,7 @@ window.CLINIC_I18N = {
     guideLinksLabel: "📖 Xem bài viết gốc của bác sĩ (tiếng Trung):",
     guideNotSuitable:
       "Câu hỏi của bạn mang tính cá nhân hóa cao, hệ thống đã ghi lại đầy đủ để bác sĩ giải đáp trực tiếp khi khám.",
-    guideDefaultLabel: "Bài viết từ blog bác sĩ《314風神學院》:",
+    guideDefaultLabel: "Bài viết giáo dục sức khỏe gợi ý:",
     guideRecordedOnly: "Đã ghi nhận tình trạng của bạn, bác sĩ sẽ trao đổi trực tiếp khi khám.",
     chatOfflineSaved:
       "Đã ghi chú thêm vào phiếu tóm tắt! Bác sĩ sẽ giải đáp trực tiếp khi bạn vào khám.",
@@ -315,10 +315,10 @@ window.CLINIC_I18N = {
 
 window.CLINIC_I18N_ADULT = {
   zh: {
-    pageTitle: "精神科門診 看診前調查表｜314風神學院",
-    headerTitle: "成人門診 看診前調查表",
+    pageTitle: "精神科門診 看診前引導｜奇美醫院",
+    headerTitle: "成人門診 看診前引導",
     headerDesc:
-      "請依近期身心與用藥狀況填寫，送出後系統也會從《314風神學院》推薦相關衛教文章供候診閱讀。",
+      "請依近期身心與用藥狀況填寫，送出後系統會依院內團隊衛教資料庫推薦相關文章供候診閱讀。",
     lblPatientIdentity: "看診號與就診者姓名（兩者至少填寫一項）",
     lblChildName: "姓名（或暱稱）",
     phChildName: "例如：陳大明",
@@ -365,7 +365,7 @@ window.CLINIC_I18N_ADULT = {
     pageTitle: "Phiếu khảo sát trước khi khám｜Phòng khám Tâm thần Người lớn",
     headerTitle: "Phiếu khảo sát trước khi khám (Người lớn)",
     headerDesc:
-      "Vui lòng điền tình trạng sức khỏe tâm thần và dùng thuốc gần đây. Sau khi gửi, hệ thống sẽ gợi ý bài viết tham khảo từ blog bác sĩ (314風神學院).",
+      "Vui lòng điền tình trạng sức khỏe tâm thần và dùng thuốc gần đây. Sau khi gửi, hệ thống sẽ gợi ý bài viết giáo dục sức khỏe liên quan.",
     lblPatientIdentity: "Số thứ tự khám & Họ tên (vui lòng điền ít nhất một mục)",
     lblChildName: "Họ tên (hoặc biệt danh)",
     phChildName: "Ví dụ: Nguyễn Văn A",

@@ -25,10 +25,10 @@
       <section class="card">
         <h2 class="card-title" data-i18n="closedTitle">🕒 目前為非門診時段</h2>
         <div id="closed-banner" class="alert alert-warning" style="margin-top:0;" data-i18n-html="closedBanner">
-          目前門診調查表暫停填寫，請於<strong>看診當日</strong>再掃描 QR code 登記。
+          目前門診看診前引導暫停填寫，請於<strong>看診當日</strong>再掃描 QR code 登記。
         </div>
         <p class="hint" style="margin-top:12px;" data-i18n="closedHint">
-          若您想先閱讀衛教資料，仍可於下方直接搜尋《314風神學院》文章：
+          若您想先閱讀衛教資料，仍可於下方直接搜尋衛教文章：
         </p>
         <input type="text" id="closed-search-input" data-i18n-ph="closedSearchPh" placeholder="🔍 輸入關鍵字搜尋文章（如：食慾、拖延、生氣）" />
         <div id="closed-articles" class="article-list"></div>
@@ -199,14 +199,14 @@
           </div>
         </section>
 
-        <button type="submit" class="btn btn-primary" style="margin-bottom: 16px;" data-i18n="btnSubmit">送出調查表</button>
+        <button type="submit" class="btn btn-primary" style="margin-bottom: 16px;" data-i18n="btnSubmit">送出</button>
         </div>
 
         <!-- 即時衛教文章推薦 -->
         <section class="card">
-          <h2 class="card-title" data-i18n="secArticles">📖 《314風神學院》衛教文章即時推薦</h2>
+          <h2 class="card-title" data-i18n="secArticles">📖 衛教文章即時推薦</h2>
           <p id="live-articles-hint" class="hint" style="margin-top: 0;">
-            勾選上方狀況或在下方輸入想問的問題，系統會自動從《314風神學院》推薦相關衛教文章。
+            勾選上方狀況或在下方輸入想問的問題，系統會自動推薦相關衛教文章。
           </p>
           <input type="text" id="live-search-input" data-i18n-ph="phLiveSearch" placeholder="🔍 也可以直接輸入關鍵字搜尋文章（如：食慾、拖延、青春期）" />
           <div id="live-articles" class="article-list"></div>
@@ -236,7 +236,7 @@
       <section id="result-guide-section" class="card">
         <h2 class="card-title" data-i18n="secResultGuide">📖 衛教重點導讀與文章推薦</h2>
         <div id="ai-guide-box" class="alert alert-info hidden" style="margin-top:0;margin-bottom:12px;line-height:1.75;white-space:pre-line;"></div>
-        <p id="result-articles-hint" class="hint" style="margin-top: 0;">來自醫師部落格《314風神學院》：</p>
+        <p id="result-articles-hint" class="hint" style="margin-top: 0;">推薦衛教文章：</p>
         <div id="result-articles" class="article-list"></div>
       </section>
 
@@ -259,8 +259,8 @@
     </p>
   </div>
 
-  <script src="./assets/config.js?v=22"></script>
-  <script src="./assets/i18n.js?v=39"></script>
+  <script src="./assets/config.js?v=24"></script>
+  <script src="./assets/i18n.js?v=40"></script>
   <script src="./assets/search.js?v=26"></script>
   <script src="./assets/app.js?v=34"></script>
 </body>

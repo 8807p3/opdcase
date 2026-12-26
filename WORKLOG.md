@@ -382,3 +382,22 @@
    - `OpdPanel_Lib.ahk`（維持 Big5 / CP950 編碼）：補上 `data.id` / `data.status`、新增 `OpdHttpPostJson()`（無 BOM UTF-8 bytes）、`OpdJsonEscape()`、`OpdSetStatus()`、`OpdStartConsult()`、`OpdMarkDone()`，並修正第 15 行註解漏掉 `;` 的問題。
    - `SOAPWideAI.ahk`（維持 Big5 / CP950 編碼）：於 `Button抓資料:` 開頭將 `PsychEduLamp` 歸零為灰燈，避免查無資料或提前 `Return` 時殘留上一位綠燈。
    - 新增 [OPD_PANEL_LIB.md](OPD_PANEL_LIB.md) 說明函式庫介面、編碼規範與 `SOAPWideAI.ahk` 按鈕串接範例。
+
+
+---
+
+## 2026-12-26｜院方識別與「引導」用詞統一、看板收折設定、初診表單預填 ＆ 記者會備料
+
+### 完成項目
+
+1. **前台與看板視覺收斂 ＆ 手機版破版修正**（`index.html`、`doctor.html`、`assets/style.css`、`assets/i18n.js`、`analytics.html`、`usage.html`）
+   - 頂欄補上院方識別 `奇美醫療財團法人奇美醫院｜精神醫學部`，移除前台繁中／越語／成人版共 18 處殘留之 `《314風神學院》` 與 `調查表`（統一為 `看診前引導`／`衛教文章`／`送出`）。
+   - `assets/style.css`（`?v=30`）新增 `.header-eyebrow`、`html/body` 橫向溢出保護、`.identity-grid > * { min-width: 0; }` 及 `.badge { white-space: nowrap; }`。
+   - `doctor.html` 將低頻設定（初診模式、切換／開成人診、個案填寫網址、AI 用量、門診分析）收進原生 `<details>` 的 **`系統設定 ▾`** 摺疊選單，並保留所有原按鈕 ID（`40ada61`）。
+   - `assets/doctor.js`（`?v=53`）將看板 `badgeText` 之 `狀況穩定，快速拿藥即可`（含舊版 `回診拿藥`）顯示縮短為 **`穩定拿藥`**、`⚠️ 自傷風險` → **`自傷警示`**、`⚠️ 同診號不同姓名` → **`⚠️ 撞號`**（試算表原值不變，`e264e20`、`de8eb9e`）。
+   - 統一對齊 `index.html` / `doctor.html` / `analytics.html` / `usage.html` 之 `style.css?v=30`、`config.js?v=24`、`i18n.js?v=40`。
+2. **初診 Google 表單自動預填姓名與看診號**（`assets/app.js`、`index.html`）
+   - 確認兒童／青少年與成人兩份初診 Google Form 共用相同 `entry` ID（姓名 `entry.2055595166`、看診號 `entry.1238801548`）。
+   - `submitFirstVisit()` 跳轉時自動帶入 `usp=pp_url` 與姓名／看診號（備用按鈕同步），免改 GAS 與試算表（`app.js?v=34`，`b69580c`）。
+3. **記者會資料與離線展示版（皆加入 `.gitignore`，不上公開 Repo）**
+   - 清理試算表 30 列非門診／測試資料並完成去識別化統計，整理內部筆記 `PRESS_LOG.md`、對外共同審閱版 `press_assets/記者會討論共同版.md`、資訊圖卡 `03_top5_infographic.png`、2 張構圖示意圖與 100% 離線展示版 `press_assets/demo_board.html`。
