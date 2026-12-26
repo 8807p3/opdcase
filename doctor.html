@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>診間即時看板｜奇美醫院兒青門診</title>
-  <link rel="stylesheet" href="./assets/style.css?v=28" />
+  <link rel="stylesheet" href="./assets/style.css?v=29" />
 </head>
 <body>
   <div class="container wide">
@@ -37,39 +37,48 @@
     <main id="dashboard" class="hidden">
       <div id="mode-notice" class="alert alert-warning hidden" style="margin-bottom:14px;"></div>
 
-      <section class="card" style="display:flex;flex-direction:column;gap:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong>門診填寫：</strong>
+      <section class="card control-card">
+        <div class="control-primary-row">
+          <div class="control-group">
             <span id="clinic-status-badge" class="badge badge-stable">🟢 兒青診開放中</span>
-            <button type="button" id="toggle-clinic-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:4px 10px;font-size:0.8rem;">點擊關閉填寫（下診）</button>
-            <button type="button" id="open-adult-clinic-btn" class="btn btn-primary btn-sm hidden" style="width:auto;padding:4px 10px;font-size:0.8rem;">開成人診（上診）</button>
-            <button type="button" id="toggle-clinic-type-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:4px 10px;font-size:0.8rem;">切換為成人診</button>
+            <button type="button" id="toggle-clinic-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:4px 10px;font-size:0.8rem;">關閉填寫（下診）</button>
           </div>
 
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong>初診模式：</strong>
-            <span id="fv-mode-badge" class="badge badge-first-visit">📱 掃碼自填</span>
-            <button type="button" id="toggle-fv-mode-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:4px 10px;font-size:0.8rem;">切換為專人詢問</button>
-          </div>
-        </div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid #e2e8f0;padding-top:10px;">
-          <div style="font-size:0.88rem;color:#475569;">
-            個案填寫網址：<a id="patient-url-link" href="./" target="_blank" rel="noopener" style="color:#1f6f78;font-weight:600;"></a>
-            <button type="button" id="copy-url-btn" class="btn btn-secondary btn-sm" style="margin-left:6px;padding:3px 9px;font-size:0.8rem;">複製網址</button>
-            <a href="./usage.html" class="btn btn-secondary btn-sm" style="margin-left:6px;padding:3px 9px;font-size:0.8rem;text-decoration:none;">📊 AI 用量與費用紀錄</a>
-            <a href="./analytics.html" class="btn btn-secondary btn-sm" style="margin-left:4px;padding:3px 9px;font-size:0.8rem;text-decoration:none;">📈 門診分析</a>
-          </div>
-
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="control-group">
             <div class="role-switch" role="group" aria-label="Dashboard Role">
-              <button type="button" class="role-btn active" data-role="doctor">🩺 醫師看診</button>
-              <button type="button" class="role-btn" data-role="nurse">👩‍⚕️ 護理跟診</button>
+              <button type="button" class="role-btn active" data-role="doctor">醫師看診</button>
+              <button type="button" class="role-btn" data-role="nurse">護理跟診</button>
             </div>
-            <button type="button" id="toggle-quick-add-btn" class="btn btn-primary btn-sm" style="width:auto;padding:5px 12px;font-size:0.82rem;">＋ 快速登錄個案</button>
+            <button type="button" id="toggle-quick-add-btn" class="btn btn-primary btn-sm" style="width:auto;padding:5px 12px;font-size:0.82rem;">＋ 快速登錄</button>
           </div>
         </div>
+
+        <details class="sys-settings">
+          <summary class="sys-settings-summary">系統設定</summary>
+          <div class="sys-settings-body">
+            <div class="sys-settings-row">
+              <div class="control-group">
+                <strong style="font-size:0.84rem;color:#475569;">初診模式：</strong>
+                <span id="fv-mode-badge" class="badge badge-first-visit">掃碼自填</span>
+                <button type="button" id="toggle-fv-mode-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:4px 10px;font-size:0.8rem;">切換為專人詢問</button>
+              </div>
+              <div class="control-group">
+                <button type="button" id="open-adult-clinic-btn" class="btn btn-primary btn-sm hidden" style="width:auto;padding:4px 10px;font-size:0.8rem;">開成人診（上診）</button>
+                <button type="button" id="toggle-clinic-type-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:4px 10px;font-size:0.8rem;">切換為成人診</button>
+              </div>
+            </div>
+            <div class="sys-settings-row" style="font-size:0.85rem;color:#475569;">
+              <div class="control-group">
+                個案填寫網址：<a id="patient-url-link" href="./" target="_blank" rel="noopener" style="color:#1f6f78;font-weight:600;word-break:break-all;"></a>
+                <button type="button" id="copy-url-btn" class="btn btn-secondary btn-sm" style="width:auto;padding:3px 9px;font-size:0.8rem;">複製網址</button>
+              </div>
+              <div class="control-group">
+                <a href="./usage.html" class="btn btn-secondary btn-sm" style="width:auto;padding:3px 9px;font-size:0.8rem;text-decoration:none;">AI 用量與費用</a>
+                <a href="./analytics.html" class="btn btn-secondary btn-sm" style="width:auto;padding:3px 9px;font-size:0.8rem;text-decoration:none;">門診分析</a>
+              </div>
+            </div>
+          </div>
+        </details>
       </section>
 
       <section id="quick-add-card" class="card hidden" style="border-color:#1f6f78;">
