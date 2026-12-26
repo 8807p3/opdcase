@@ -1152,7 +1152,13 @@
         r.q1 === "要與醫師討論" || r.recentStatus === "狀況仍不穩定"
           ? "badge-discuss"
           : "badge-stable",
-      badgeText: r.q1 || r.recentStatus || "待看診",
+      badgeText: (() => {
+        const q1 = String(r.q1 || "").trim();
+        if (q1 === "狀況穩定，快速拿藥即可" || q1 === "狀況穩定，回診拿藥即可") {
+          return "穩定拿藥";
+        }
+        return q1 || r.recentStatus || "待看診";
+      })(),
     };
   }
 
