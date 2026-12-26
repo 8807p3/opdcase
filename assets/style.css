@@ -22,6 +22,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC",
@@ -55,6 +61,14 @@ body {
   margin: 0 0 6px;
   font-size: 1.35rem;
   font-weight: 700;
+}
+
+.header-eyebrow {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  opacity: 0.88;
+  margin-bottom: 4px;
+  font-weight: 600;
 }
 
 .header p {
@@ -843,6 +857,10 @@ textarea {
   grid-template-columns: 130px 1fr 96px;
   gap: 10px;
   align-items: end;
+}
+
+.identity-grid > * {
+  min-width: 0;
 }
 
 .identity-label {

@@ -2,15 +2,15 @@
 
 window.CLINIC_I18N = {
   zh: {
-    pageTitle: "兒青門診 看診前調查表｜314風神學院",
-    headerTitle: "兒青門診 看診前調查表",
+    pageTitle: "兒青門診 看診前引導｜奇美醫院",
+    headerTitle: "兒青門診 看診前引導",
     headerDesc:
-      "請家長依孩子近期狀況填寫，送出後系統也會從《314風神學院》推薦相關衛教文章供候診閱讀。",
+      "請家長依孩子近期狀況填寫，送出後系統會依院內團隊衛教資料庫推薦相關文章供候診閱讀。",
     closedTitle: "🕒 目前為非門診時段",
     closedBanner:
-      "目前門診調查表暫停填寫，請於<strong>看診當日</strong>再掃描 QR code 登記。",
+      "目前門診看診前引導暫停填寫，請於<strong>看診當日</strong>再掃描 QR code 登記。",
     closedHint:
-      "若您想先閱讀衛教資料，仍可於下方直接搜尋《314風神學院》文章：",
+      "若您想先閱讀衛教資料，仍可於下方直接搜尋衛教文章：",
     closedSearchPh: "🔍 輸入關鍵字搜尋文章（如：食慾、拖延、生氣）",
     secBasic: "基本資訊",
     lblPatientIdentity: "看診號與小朋友姓名（兩者至少填寫一項）",

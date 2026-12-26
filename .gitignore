@@ -13,6 +13,8 @@ bridge/bridge.config.json
 
 # 院方內部程式、文件與暫存檔
 OPD Nurse/
+PRESS_LOG.md
+press_assets/
 *.exe
 *.dll
 *.docx
